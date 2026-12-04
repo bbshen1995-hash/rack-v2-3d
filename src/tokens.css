@@ -1,0 +1,171 @@
+/* Bernard Design System — tokens
+   用法：容器設 data-look="mocha|slate|ember|mist|rose|serene"，
+   內部一律使用語意變數（--ground / --accent / --accent-strong …）。 */
+
+:root {
+  /* 共用中性色 */
+  --paper: #FAF8F5;
+  --ink: #2A2622;
+  --line: rgba(42, 38, 34, 0.18);
+
+  /* 字體軸線 */
+  --font-sans-cjk: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", sans-serif;
+  --font-sans-latin: Calibri, "Segoe UI", Arial, sans-serif;
+  --font-serif-cjk: "Source Han Serif TC", "Noto Serif TC", "Songti TC", serif;
+  --font-serif-latin: Cambria, Georgia, "Times New Roman", serif;
+
+  /* 黑體軸（預設）：思源黑體 × Calibri */
+  --font-heading: var(--font-sans-cjk);
+  --font-body: var(--font-sans-cjk);
+  --font-latin: var(--font-sans-latin);
+
+  /* 間距（8px 基準） */
+  --sp-1: 8px;  --sp-2: 16px; --sp-3: 24px; --sp-4: 32px;
+  --sp-5: 40px; --sp-6: 48px; --sp-7: 64px; --sp-8: 80px;
+  --sp-9: 96px; --sp-10: 128px;
+
+  /* 圓角與陰影 */
+  --radius: 6px;            /* 接近直角；全圓角只給膠囊 */
+  --radius-pill: 999px;
+  --shadow-soft: 0 6px 20px rgba(42, 38, 34, 0.07);
+  --text-shadow-print: 3px 4px 0 rgba(42, 38, 34, 0.1);
+
+  /* 動態 */
+  --ease-calm: cubic-bezier(0.33, 0, 0.2, 1);
+  --duration: 240ms;
+
+  /* 字距與行高 */
+  --tracking-cjk-heading: 0.18em;
+  --tracking-latin-caps: 0.22em;
+  --leading-body: 1.8;
+}
+
+/* 宋體軸：宋體 × Cambria（Ember / Rose / Serene 預設啟用，
+   也可在任何容器手動加 data-type="serif"） */
+[data-type="serif"],
+[data-look="ember"],
+[data-look="rose"],
+[data-look="serene"] {
+  --font-heading: var(--font-serif-cjk);
+  --font-body: var(--font-serif-cjk);
+  --font-latin: var(--font-serif-latin);
+}
+[data-type="sans"] {
+  --font-heading: var(--font-sans-cjk);
+  --font-body: var(--font-sans-cjk);
+  --font-latin: var(--font-sans-latin);
+}
+
+/* ── 六套樣貌 ─────────────────────────────── */
+
+[data-look="mocha"], :root {
+  --ground: #F2EDE7;
+  --ground-2: #E9E1D7;
+  --accent: #A8896E;
+  --accent-strong: #4A3528;
+  --accent-soft: #D8C9B8;
+  --text-on-ground: var(--ink);
+}
+
+[data-look="slate"] {
+  --ground: #EEF0F2;
+  --ground-2: #E2E6EA;
+  --accent: #7C8E9C;
+  --accent-strong: #2F3E4A;
+  --accent-soft: #C3CDD5;
+  --text-on-ground: var(--ink);
+}
+
+[data-look="ember"] {
+  --ground: #B5523F;
+  --ground-2: #A04535;
+  --accent: #D6B87C;
+  --accent-strong: #F0E3C8;
+  --accent-soft: rgba(214, 184, 124, 0.4);
+  --text-on-ground: #F0E3C8;
+  --line: rgba(240, 227, 200, 0.3);
+}
+
+[data-look="mist"] {
+  --ground: #C7CCD0;
+  --ground-2: #B8BEC3;
+  --accent: #5A6066;
+  --accent-strong: #2B2B2B;
+  --accent-soft: #AEB4B9;
+  --text-on-ground: #2B2B2B;
+}
+
+[data-look="rose"] {
+  --ground: #CFBEB6;
+  --ground-2: #C2AFA6;
+  --accent: #744D2F;
+  --accent-strong: #5F0006;
+  --accent-soft: #BCA89E;
+  --accent-hand: #2C4029;
+  --text-on-ground: var(--ink);
+}
+
+[data-look="serene"] {
+  /* hero 用滿版影像；內容區接 Mocha 紙色 */
+  --ground: #F2EDE7;
+  --ground-2: #E9E1D7;
+  --accent: #A8896E;
+  --accent-strong: #4A3528;
+  --accent-soft: #D8C9B8;
+  --text-on-ground: var(--ink);
+  --hero-protect: linear-gradient(transparent, var(--ground));
+}
+
+/* ── 基礎排版 ─────────────────────────────── */
+
+[data-look] {
+  background: var(--ground);
+  color: var(--text-on-ground);
+  font-family: var(--font-body);
+  line-height: var(--leading-body);
+}
+
+[data-look] h1,
+[data-look] h2,
+[data-look] h3 {
+  font-family: var(--font-heading);
+  color: var(--accent-strong);
+  letter-spacing: var(--tracking-cjk-heading);
+  line-height: 1.3;
+}
+
+[data-look] .latin-label {
+  font-family: var(--font-latin);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-latin-caps);
+  color: var(--accent);
+  font-size: 0.78em;
+}
+
+[data-look] .pill {
+  display: inline-block;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-pill);
+  padding: 0.3em 1.2em;
+  color: var(--accent-strong);
+}
+
+[data-look] .hairline-frame {
+  border: 1px solid var(--line);
+}
+
+[data-look] .card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+
+[data-look] a,
+[data-look] button {
+  transition: opacity var(--duration) var(--ease-calm);
+}
+[data-look] a:hover,
+[data-look] button:hover {
+  opacity: 0.7;
+}

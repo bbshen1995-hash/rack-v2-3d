@@ -1,0 +1,311 @@
+/* ============================================================
+   1U 器材：Midas DN4816-I／-O、Furman PL-PLUS C、MIPRO MI-909T（雙機上架）
+   量測值見 research/ 三份規格檔。19 吋鎖耳孔距 465.1，孔心離面板邊 8.75。
+   ============================================================ */
+const H1 = U - 0.8;          // 1U 面板實高 43.65
+const EAR_U = 8.75;
+const EAR_V = [6.35, 37.3];   // 1U 鎖耳兩孔（EIA 上下孔）
+
+/* ---------- Midas DN4816-I／-O ---------- */
+function buildDN4816(kind){
+  const isIn = kind === 'I', W = 482.6, BW = 430, BH = 43, D = 169;
+  const cu = i => 57 + i * 24.5, cv = isIn ? 21.4 : 19.8;
+  const front = (x) => {
+    x.fillStyle = '#121314'; x.fillRect(0, 0, W, H1); grain(x, W, H1, 0.8, 21);
+    /* 黑面板內框（照片：銀耳之間略內凹的一塊）*/
+    rrect(x, 241.3, H1/2, 433, H1 - 2, 1.2, '#0f1011', 'rgba(255,255,255,.08)', 0.4);
+    txt(x, 'MIDAS', 42, 7.4, 4.2, {font:FONT.fut, color:'#eceeee', weight:700, sx:1.25, ls:0.6});
+    iconSCtag(x, 36, 29.5, 4.2, '#e6e8e8');
+    txt(x, isIn ? 'DN4816-I' : 'DN4816-O', 440, 7.4, 2.7, {font:FONT.din, color:'#e6e8e8'});
+    iconPower(x, 436, 29.3, 3.4, '#e6e8e8');
+    for (let i = 0; i < 16; i++){
+      holeShadow(x, cu(i), cv, 12.5);
+      txt(x, (isIn ? 'IN ' : 'OUT ') + (i + 1), cu(i), 39.6, 1.8, {font:FONT.din, color:'#eceeee'});
+    }
+  };
+  const rear = (x) => {
+    x.fillStyle = '#17181a'; x.fillRect(0, 0, BW, BH); grain(x, BW, BH, 0.6, 22);
+    const t = (s, u, v, sz, o) => txt(x, s, u, v, sz || 1.7, Object.assign({font:FONT.din, color:'#eceeee'}, o || {}));
+    x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 0.3;
+    for (const u of [172, 199, 270]){ x.beginPath(); x.moveTo(u, 4); x.lineTo(u, 40); x.stroke(); }
+    t('DC INPUT', 49, 8.6); iconDCpol(x, 49, 12, 3.2, '#eceeee'); t('12V ⎓ 2.5A', 49, 39.4, 1.3);
+    txt(x, 'MIDAS', 113, 19, 6, {font:FONT.fut, color:'#eceeee', weight:700, sx:1.25, ls:0.8});
+    t(isIn ? 'DN4816-I' : 'DN4816-O', 113, 27, 2);
+    t('USB', 185, 4.5); iconUsb(x, 185, 18.5, 5.2, '#eceeee');
+    t('ULTRANET', 234, 4.5);
+    if (isIn){ t('StageCONNECT 16 CH', 218, 19.6, 1.2); t('ANALOGUE IN 1–16', 251, 19.6, 1.2); t('OUTPUT 1', 218, 39.6, 1.3); t('OUTPUT 2', 251, 39.6, 1.3); }
+    else { t('ULTRANET 16 CH', 234, 19.6, 1.2); t('INPUT', 234, 39.6, 1.3); }
+    t('StageCONNECT', 313, 4.5); iconSCtag(x, 313, 10, 3.4, '#eceeee');
+    t('12V ⎓ 1.5A DC OUT', 339, 13.6, 1.15);
+    t('SLAVE', 288, 39.8, 1.4); t('MASTER', 339, 39.8, 1.4);
+    holeShadow(x, 288, 28, 11); holeShadow(x, 339, 28, 11);
+    if (isIn){
+      x.strokeStyle = '#eceeee'; x.lineWidth = 0.3;
+      x.beginPath(); x.moveTo(378, 26); x.lineTo(378, 23.6); x.lineTo(392, 23.6); x.lineTo(392, 26); x.stroke();
+      t('SLAVE', 385, 23.6, 1.3); t('0x16 –', 373.5, 28, 1.2, {align:'right'}); t('– 16x0', 396.5, 28, 1.2, {align:'left'}); t('16x16', 385, 32.8, 1.2);
+      t('StageCONNECT', 421, 19.2, 1.25); t('SYNCHRONISATION', 421, 21.4, 1.25); iconSCtag(x, 421, 24.4, 2.8, '#eceeee');
+      t('SLAVE –', 414, 28, 1.2, {align:'right'}); t('– MASTER', 428, 28, 1.2, {align:'left'});
+    } else {
+      t('StageCONNECT', 385, 19.2, 1.25); t('SYNCHRONISATION', 385, 21.4, 1.25);
+      t('SLAVE –', 378, 28, 1.2, {align:'right'}); t('– MASTER', 392, 28, 1.2, {align:'left'}); t('ULTRANET', 385, 32.8, 1.15);
+      t('OUTPUT MODE', 421, 21.4, 1.25);
+      t('INDIVIDUAL –', 414, 28, 1.1, {align:'right'}); t('– SHARED', 428, 28, 1.1, {align:'left'});
+    }
+  };
+  const side = (x, right) => {
+    x.fillStyle = '#17181a'; x.fillRect(0, 0, D, BH); grain(x, D, BH, 0.5, right ? 31 : 32);
+    /* 側板：靠前端 3 排 × 4 組長圓角槽（Sweetwater 側視照）② */
+    const f0 = right ? 18 : D - 18 - 4*15;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) rrect(x, f0 + 7 + c*15, 10 + r*7.5, 12, 3, 1.5, '#050506');
+    circ(x, right ? 6 : D - 6, BH/2, 1.6, '#2c2e31');
+  };
+  const top = (x) => { x.fillStyle = '#18191b'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 33); for (const u of [6, 215, 424]) circ(x, u, 4, 1.4, '#3a3c3f'); };
+  const Dv = chassis({w:W, h:H1, t:2.4, bw:BW, bh:BH, d:D, front, rear, side, top, ppm:7, rearPpm:8, panelMetal:0.2, panelRough:0.7});
+  const f = Dv.front, r = Dv.rear;
+  /* 銀色鑄造鎖耳（前面板兩端的耳罩），每側 2 孔 */
+  const silver = mat('castSilver', '#b9bdc1', 0.42, 0.85);
+  for (const s of [-1, 1]){
+    const cx = s < 0 ? 12 : W - 12;
+    const ear = rbox(f.g, f.X(cx), f.Y(H1/2), -2.4, 24, H1, 6.4, 2.4, 1.2, silver,
+      EAR_V.map(v => rrHole(s < 0 ? EAR_U - cx : (W - EAR_U) - cx, H1/2 - v, 6.6, 6.6, 3.3)));
+    /* 階梯缺口：耳朵內側上下各一道 */
+    for (const v of [1.2, H1 - 1.2]) box(f.g, f.X(s < 0 ? 22 : W - 24), f.Y(v) - 1.2, 3.6, 2, 2.4, 0.6, mat('castShade', '#7d8186', 0.5, 0.7));
+  }
+  for (const u of [EAR_U, W - EAR_U]) for (const v of EAR_V) rackScrew(f, u, v, 4);
+  for (let i = 0; i < 16; i++) isIn ? combo(f, cu(i), cv, {metalTab:true}) : xlrM(f, cu(i), cv, {shell:'black'});
+  led(f, 48.4, 29.5, '#ff3b30', true, 1.3);
+  led(f, 445.6, 29.3, '#3b6cff', true, 1.3);
+  /* 背板零件（接頭中心距上緣 28） */
+  dcJack(r, 49, 25, {locking:true});
+  usbB(r, 185, 28);
+  if (isIn){ rj45(r, 218, 28, {leds:true, ledsOn:true}); rj45(r, 251, 28, {leds:true, ledsOn:false}); }
+  else rj45(r, 234, 28, {leds:true, ledsOn:true});
+  xlrF(r, 288, 28, {metalTab:true});
+  xlrM(r, 339, 28);
+  slideSw(r, 385, 28, isIn ? 0 : -1);
+  slideSw(r, 421, 28, isIn ? 1 : -1);
+  return Dv.g;
+}
+
+/* ---------- Furman PL-PLUS C ----------
+   前面板：Sweetwater PLPLUSC-xlarge 主線親量；背板：Reverb 賣家照（③）與手冊 p.6（②）。 */
+function buildPLPlusC(){
+  const W = 482.6, BW = 431.8, BH = 43, D = 267;
+  const front = (x) => {
+    brushed(x, W, H1, '#141516', 1.2);
+    /* 兩端凸塊（耳罩）在 3D 另做；這裡只畫鎖耳槽 */
+    for (const u of [EAR_U, W - EAR_U]) for (const v of EAR_V) earSlot(x, u, v, 10.4, 6.2);
+    /* 調光鈕刻度點 */
+    txt(x, 'LAMP DIMMER', 106.6, 10.4, 1.75, {font:FONT.dinc, color:'#ecedea'});
+    txt(x, 'ON/OFF', 106.6, 35.5, 1.75, {font:FONT.dinc, color:'#ecedea'});
+    for (let k = 0; k < 7; k++){ const a = Math.PI*(0.78 + k*0.24); circ(x, 106.6 + Math.cos(a)*7.4, 21.8 + Math.sin(a)*7.4, 0.35 + k*0.06, '#ecedea'); }
+    /* 電壓表 */
+    txt(x, 'VOLTAGE METER', 246.3, 12.5, 1.85, {font:FONT.dinc, color:'#ecedea'});
+    rrect(x, 243.6, 21.8, 103, 6.2, 0.6, '#0a0a0b', 'rgba(255,255,255,.08)', 0.3);
+    [[90, 196.3], [100, 221.2], [110, 246.1], [120, 271.6], [128, 291.7]].forEach(([n, u]) => { x.fillStyle = '#ecedea'; x.fillRect(u - 0.15, 26.6, 0.3, 2.2); txt(x, String(n), u, 31.6, 1.85, {font:FONT.dinc, color:'#ecedea'}); });
+    /* 指示燈字 */
+    txt(x, 'PROTECTION', 373.3, 31.8, 1.55, {font:FONT.dinc, color:'#ecedea'}); txt(x, 'OK', 373.3, 35.4, 1.55, {font:FONT.dinc, color:'#ecedea'});
+    txt(x, 'EXTREME', 385.6, 31.8, 1.55, {font:FONT.dinc, color:'#ecedea'}); txt(x, 'VOLTAGE', 385.6, 35.4, 1.55, {font:FONT.dinc, color:'#ecedea'});
+    /* 開關凹框 */
+    rrect(x, 417.2, 21.5, 21.4, 25.6, 1.2, '#0b0b0c');
+  };
+  const rear = (x) => {
+    x.fillStyle = '#151617'; x.fillRect(0, 0, BW, BH); grain(x, BW, BH, 0.5, 41);
+    const t = (s, u, v, sz, o) => txt(x, s, u, v, sz || 1.5, Object.assign({font:FONT.dinc, color:'#e6e7e4'}, o || {}));
+    t('15A', 38.5, 8.4); t('CIRCUIT BREAKER', 38.5, 36.5, 1.2);
+    t('AC LINE 120V 60Hz 15A', 15, 40.2, 1.05);
+    /* 兩組插座的括號與字 */
+    x.strokeStyle = '#e6e7e4'; x.lineWidth = 0.3;
+    const brk = (u0, u1, s) => { x.beginPath(); x.moveTo(u0, 37); x.lineTo(u0, 38.6); x.lineTo(u1, 38.6); x.lineTo(u1, 37); x.stroke(); t(s, (u0 + u1)/2, 40.6, 1.3); };
+    brk(62, 197, 'BANK 1'); brk(215, 372, 'BANK 2');
+    t('MAXIMUM LOAD 15A / 1800 WATTS TOTAL', 129, 4.2, 1.15);
+    t('LAMP 12V 0.5A', 390.1, 8.2, 1.3); t('LAMP POWER', 414, 8.2, 1.2);
+    t('ON', 414, 36.2, 1.1); t('OFF', 414, 39.4, 1.1);
+    t('FURMAN', 300, 4.2, 1.6, {italic:true});
+  };
+  const side = (x, right) => { x.fillStyle = '#18191a'; x.fillRect(0, 0, D, BH); grain(x, D, BH, 0.4, right ? 42 : 43); circ(x, right ? D - 30 : 30, 30, 1.5, '#050505'); circ(x, right ? D - 42 : 42, 30, 1.5, '#050505'); };
+  const top = (x) => { x.fillStyle = '#19191a'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 44);
+    for (const [u, v] of [[8, 10], [120, 10], [310, 10], [424, 10], [8, 130], [216, 140], [424, 130], [8, 257], [216, 257], [424, 257]]) circ(x, u, v, 1.5, '#38393b'); };
+  const Dv = chassis({w:W, h:H1, t:3.05, bw:BW, bh:BH, d:D, front, rear, side, top, ppm:7, rearPpm:8, panelMetal:0.55, panelRough:0.4});
+  const f = Dv.front, r = Dv.rear;
+  /* 兩端凸起的耳罩：左塊刻 FURMAN、右塊鑲 PL-PLUS C 銘牌 */
+  const earM = mat('furEar', '#1b1c1d', 0.75, 0.2);
+  const earTex = (left) => texMat(canvasTex(48, H1, 12, x => {
+    x.fillStyle = '#1b1c1d'; x.fillRect(0, 0, 48, H1); grain(x, 48, H1, 1, left ? 51 : 52);
+    if (left) txt(x, 'FURMAN', 22.8, 21.8, 4.8, {font:FONT.hel, color:'#b9bcbf', weight:800, italic:true, sx:1.05});
+  }), 0.7, 0.2);
+  for (const [u0, u1, left] of [[0, 48, true], [436.8, W, false]]){
+    const w = u1 - u0, pm = earTex(left);
+    const g = new T3.BoxGeometry(w, H1, 2);
+    const me = mesh(g, [earM, earM, earM, earM, pm, earM]); me.position.set(f.X((u0 + u1)/2), f.Y(H1/2), 1); f.g.add(me);
+  }
+  /* 右側銘牌 */
+  rbox(f.g, f.X(460.4), f.Y(23.2), 2, 37.5, 11.5, 1.2, 1, 0.3, mat('furPlate', '#2f3133', 0.45, 0.6));
+  decal(f, 460.4, 23.2, 37.5, 11.5, texMat(canvasTex(37.5, 11.5, 20, x => { x.fillStyle = 'rgba(0,0,0,0)'; txt(x, 'PL-PLUS C', 18.75, 6, 5, {font:FONT.hel, color:'#c9cccf', weight:500, italic:true}); }), 0.5, 0.4, {transparent:true}), 3.25);
+  for (const u of [36.7, 446.7]) for (const v of [8.6, 35]) screw(f.g, f.X(u), f.Y(v), 2, 2.2, 'black');
+  for (const u of [EAR_U, W - EAR_U]) for (const v of EAR_V) rackScrew(f, u, v, 2);
+  /* 前插座、調光鈕、兩支抽拉燈 */
+  nema(f, 70.9, 22, {w:27, h:27, d:2.6});
+  knob(f, 106.6, 21.8, 4.8, 6.5, {capColor:'#1c1d1e'});
+  ring(f, 106.6, 21.8, 4.8, 5.6, 6.6, M.nickel());
+  for (const u of [146, 340.3]){
+    ring(f, u, 22.6, 15.4, 17, 2.2, mat('lampBez', '#0c0c0d', 0.15, 0.4));
+    cylZ(f.g, f.X(u), f.Y(22.6), 0, 15.2, 6.4, mat('lampCap', '#111213', 0.2, 0.3), 48);
+    decal(f, u, 22.6, 22, 22, texMat(canvasTex(22, 22, 20, x => {
+      x.fillStyle = 'rgba(0,0,0,0)';
+      x.save(); x.translate(11, 11); x.transform(1, 0, -0.32, 1, 0, 0);
+      x.fillStyle = 'rgba(70,72,75,.55)'; x.fillRect(-4, -8, 3.2, 16); x.fillRect(-4, -8, 9.5, 3.2); x.fillRect(-4, -1.8, 7, 3);
+      x.restore();
+    }), 0.25, 0.3, {transparent:true}), 6.45);
+  }
+  /* 電壓表 20 顆：8 紅、2 琥珀、6 綠、2 琥珀、2 紅（後兩組顏色未查到，④），亮到第 16 顆（約 120 V） */
+  for (let k = 0; k < 20; k++){
+    const col = k < 8 ? '#ff2a1e' : k < 10 ? '#ff9a1a' : k < 16 ? '#5cff3a' : k < 18 ? '#ff9a1a' : '#ff2a1e';
+    led(f, 195.5 + k * 5.12, 21.8, col, k < 16, 1.15);
+  }
+  /* SMP 貼紙 */
+  decal(f, 379.4, 10.9, 15.6, 6.2, texMat(canvasTex(15.6, 6.2, 30, x => {
+    rrect(x, 7.8, 3.1, 15.6, 6.2, 0.5, '#f1f0ea'); txt(x, 'SMP', 7.8, 2.5, 3.6, {font:FONT.hel, color:'#16171a', weight:500}); txt(x, 'EVS·LiFT', 7.8, 5.2, 1.3, {font:FONT.hel, color:'#6a6c70', weight:400});
+  }), 0.6, 0), 0.05);
+  led(f, 373.3, 21.8, '#6dff3a', true, 1.9);
+  led(f, 385.6, 21.8, '#ff2a1e', false, 1.6);
+  /* 電源翹板 */
+  rbox(f.g, f.X(417.2), f.Y(21.5), -0.5, 19.4, 23.6, 1.6, 1.2, 0.3, mat('rockB2', '#0e0f10', 0.5, 0));
+  const rk = box(f.g, f.X(417.2) - 8, f.Y(21.5) - 10, 0.6, 16, 20, 3.4, mat('rock2', '#18191a', 0.35, 0)); rk.rotation.x = 0.14;
+  const io = mesh(geoKey('pl16x20', () => new T3.PlaneGeometry(16, 20)), texMat(canvasTex(16, 20, 30, x => {
+    x.fillStyle = '#18191a'; x.fillRect(0, 0, 16, 20); x.fillStyle = '#efefec'; x.fillRect(7.5, 3, 1, 4.6); circ(x, 8, 14.2, 2.1, null, '#efefec', 0.75);
+  }), 0.35, 0), false);
+  io.position.set(f.X(417.2), f.Y(21.5), 4.05); io.rotation.x = 0.14; f.g.add(io);
+  /* 背板：斷路器、8 個插座（插座在 1U 背板橫放）、BNC 燈座、燈開關、電源線 */
+  cylZ(r.g, r.X(38.5), r.Y(22), 0, 6.6, 2.2, M.nickel(), 6);
+  cylZ(r.g, r.X(38.5), r.Y(22), 2.2, 4.4, 5, mat('breaker', '#101011', 0.5, 0), 28);
+  const outU = [74.3, 128.8, 184.3, 229.0, 261.3, 293.5, 326.6, 358.8];
+  for (const u of outU){
+    const og = new T3.Group(); og.position.set(r.X(u), r.Y(21), 0); og.rotation.z = Math.PI/2; r.g.add(og);
+    nema({g:og, w:0, h:0, X:v => v, Y:v => -v}, 0, 0, {w:24, h:29, d:2.2});
+  }
+  bnc(r, 390.1, 22);
+  rbox(r.g, r.X(414), r.Y(28), 0, 6, 9, 1, 0.8, 0.2, M.plastic());
+  const tg = cylZ(r.g, r.X(414), r.Y(26), 1, 1.1, 7, M.nickel(), 12); tg.rotation.x = -0.4;
+  /* 固定式電源線：左端出線、護套、線往後垂下（10 ft 線只做一小段） */
+  cylZ(r.g, r.X(15), r.Y(22), 0, 7, 4, M.rubber(), 24);
+  cylZ(r.g, r.X(15), r.Y(22), 4, 5.2, 22, M.rubber(), 24, 4.2);
+  const cord = new T3.CatmullRomCurve3([new T3.Vector3(r.X(15), r.Y(22), 24), new T3.Vector3(r.X(15), r.Y(22), 42), new T3.Vector3(r.X(15), r.Y(22) - 20, 56), new T3.Vector3(r.X(18), r.Y(22) - 60, 60)]);
+  r.g.add(mesh(new T3.TubeGeometry(cord, 24, 4.2, 12), M.rubber()));
+  return Dv.g;
+}
+
+/* ---------- MIPRO MI-909T ----------
+   前面板：原廠產品圖（主線量）；背板：原廠手冊 Fig.1（①）。 */
+function buildMI909T(antennaMode){
+  const W = 210, BW = 206, BH = 42.5, D = 206 - 3;
+  const front = (x) => {
+    x.fillStyle = '#2a2c2f'; x.fillRect(0, 0, W, H1); grain(x, W, H1, 1.2, 61);
+    const g = x.createLinearGradient(0, 0, 0, H1); g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(0,0,0,.12)'); x.fillStyle = g; x.fillRect(0, 0, W, H1);
+    /* 中央黑色玻璃窗 */
+    rrect(x, 105.5, 21.8, 95, 38, 1, '#070809', 'rgba(255,255,255,.10)', 0.4);
+    const t = (s, u, v, sz, o) => txt(x, s, u, v, sz || 1.6, Object.assign({font:FONT.hel, color:'#e9eae7', weight:700}, o || {}));
+    t('POWER', 11, 5.8); t('MONITOR', 24, 5.8); t('VOLUME', 40, 5.8);
+    iconHeadphone(x, 24, 10.6, 3, '#e9eae7');
+    x.fillStyle = '#e9eae7'; x.fillRect(4.4, 16.2, 0.4, 2.2); circ(x, 4.6, 24.6, 1, null, '#e9eae7', 0.35);
+    x.strokeStyle = '#e9eae7'; x.lineWidth = 0.3; x.beginPath(); x.moveTo(28, 10.6); x.lineTo(36, 10.6); x.stroke();
+    t('L', 65, 5.4, 1.5); t('R', 70.6, 5.4, 1.5);
+    ['PEK', '-12', '-20', '-30', '-40'].forEach((s, i) => t(s, 67.8, 10.4 + i*4.4, 1.05));
+    t('SOURCE', 67.8, 35, 1.25);
+    txt(x, 'MI', 110.7, 6.6, 3, {font:FONT.hel, color:'#f2f2ef', weight:800});
+    txt(x, 'PRO', 117.7, 6.6, 3, {font:FONT.hel, color:'#f2f2ef', weight:800});
+    circ(x, 112.4, 4.6, 0.55, '#e3262d');
+    rrect(x, 114.5, 18, 67, 19.5, 0.6, '#0b0c0d');
+    txt(x, 'MI-909T', 99.5, 32.6, 1.85, {font:FONT.hel, color:'#f2f2ef', weight:800});
+    txt(x, 'Digital', 112.6, 32.6, 1.85, {font:FONT.hel, color:'#e3262d', weight:800, italic:true});
+    txt(x, 'Stereo Transmitter', 128.6, 32.6, 1.85, {font:FONT.hel, color:'#f2f2ef', weight:700});
+    t('ACT', 163, 34.6, 1.5);
+    x.fillStyle = '#e9eae7'; x.fillRect(183.4, 4.2, 1.8, 1.8); t('SET', 188.6, 5.2, 1.5);
+    t('◀ CONTROL ▶', 186, 37.6, 1.45);
+  };
+  const lcd = canvasTex(65, 18, 14, x => {
+    const g = x.createLinearGradient(0, 0, 0, 18); g.addColorStop(0, '#c9d64a'); g.addColorStop(1, '#a9bd2c'); x.fillStyle = g; x.fillRect(0, 0, 65, 18);
+    const c = '#1d2410';
+    txt(x, 'GR', 6.2, 5.6, 4.4, {font:FONT.mono, color:c, weight:700}); txt(x, 'CH', 16.4, 5.6, 4.4, {font:FONT.mono, color:c, weight:700});
+    txt(x, 'AF L R EQ', 31.5, 3.6, 1.6, {font:FONT.hel, color:c, weight:700}); txt(x, 'MK', 24.6, 6.8, 1.6, {font:FONT.hel, color:c, weight:700});
+    iconHeadphone(x, 30, 6.8, 2, c);
+    x.fillStyle = c; x.fillRect(34, 6, 4, 1.4);
+    x.strokeStyle = c; x.lineWidth = 0.45; x.strokeRect(41, 4.2, 3.2, 3.4); x.beginPath(); x.arc(42.6, 4.2, 1.4, Math.PI, 0); x.stroke();
+    x.beginPath(); x.moveTo(57, 2.4); x.lineTo(59, 5); x.lineTo(61, 2.4); x.moveTo(59, 2.4); x.lineTo(59, 8); x.stroke(); txt(x, 'H', 62.4, 7.4, 1.6, {font:FONT.hel, color:c, weight:700});
+    txt(x, '02', 6.2, 13.4, 4, {font:FONT.mono, color:c, weight:700}); txt(x, '03', 16.4, 13.4, 4, {font:FONT.mono, color:c, weight:700});
+    txt(x, '513.025MHz', 43, 13.2, 5.2, {font:FONT.mono, color:c, weight:700, sx:0.92});
+  });
+  const rear = (x) => {
+    x.fillStyle = '#232527'; x.fillRect(0, 0, BW, BH); grain(x, BW, BH, 0.8, 62);
+    const t = (s, u, v, sz) => txt(x, s, u, v, sz || 1.5, {font:FONT.hel, color:'#e9eae7', weight:700});
+    t('ANTENNA', 27, 4.4); t('50Ω', 27, 38.8, 1.3);
+    t('OUT', 46.5, 10.4, 1.3); t('IN', 59.5, 10.4, 1.3); t('REMOTE', 53, 34, 1.4);
+    t('LOOP OUT', 92.5, 7.2); t('L', 84.5, 34, 1.4); t('R', 100.5, 34, 1.4);
+    t('AF IN (L)', 127, 37.6, 1.35); t('MONO', 127, 40.4, 1.25); t('AF IN (R)', 162, 37.6, 1.35);
+    t('DC IN', 193.5, 32.6, 1.35); t('(12~15V)', 193.5, 35.4, 1.25); iconDCpol(x, 193.5, 8.6, 3, '#e9eae7');
+    holeShadow(x, 127, 21, 11.5); holeShadow(x, 162, 21, 11.5);
+  };
+  const side = (x, right) => { x.fillStyle = '#25272a'; x.fillRect(0, 0, D, BH); grain(x, D, BH, 0.6, right ? 63 : 64);
+    const near = right ? 12 : D - 12 - 6*7; for (let i = 0; i < 6; i++) rrect(x, near + 3.5 + i*7, 16, 3, 16, 1.5, '#08090a'); };
+  const top = (x) => { x.fillStyle = '#26282b'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.5, 65);
+    rrect(x, 30, D - 6, 14, 4, 1, '#151617'); rrect(x, BW - 30, D - 6, 14, 4, 1, '#151617');
+    for (const [u, v] of [[6, 6], [BW - 6, 6], [6, D - 14], [BW - 6, D - 14]]) circ(x, u, v, 1.4, '#3b3d40'); };
+  const Dv = chassis({w:W, h:H1, t:2.6, bw:BW, bh:BH, d:D, front, rear, side, top, ppm:10, rearPpm:10, panelMetal:0.35, panelRough:0.55});
+  const f = Dv.front, r = Dv.rear;
+  /* 前框兩側略凸的邊條 */
+  for (const u of [1.2, W - 1.2]) box(f.g, f.X(u) - 1.2, 0, 0, 2.4, H1, 1.2, mat('mipFrame', '#34373a', 0.45, 0.5));
+  glass(f, 105.5, 21.8, 95, 38, 0.15);
+  screenPlane(f, 114.5, 18, 65, 18, lcd, 0.85, 0.1);
+  cylZ(f.g, f.X(11), f.Y(21.8), 0, 3.6, 3.2, mat('pwrBtn', '#121314', 0.45, 0.1), 24);
+  trs(f, 24, 21.8, {r:4.8, h:1.6, nut:'gold'});
+  knob(f, 40, 21.8, 6.4, 7, {rot:-2.2});
+  ['PEK', '-12', '-20', '-30', '-40'].forEach((s, i) => { const lit = i >= 2; led(f, 65, 10.4 + i*4.4, i === 0 ? '#ff2a1e' : '#3cff4a', lit, 0.8); led(f, 70.6, 10.4 + i*4.4, i === 0 ? '#ff2a1e' : '#3cff4a', lit, 0.8); });
+  ring(f, 163, 19.5, 4, 5.6, 1.6, M.plastic());
+  disc(f, 163, 19.5, 4, mat('actWin', '#1a0606', 0.1, 0.2), -0.4);
+  /* CONTROL 大旋鈕：外圈 6 個防滑缺口 */
+  const ck = knob(f, 186, 21, 10.4, 8, {cap:'plain', taper:0.97});
+  for (let k = 0; k < 6; k++){ const a = k * Math.PI / 3; const n = box(f.g, 0, 0, 0, 3.2, 4.4, 8.2, mat('ctrlNotch', '#0a0a0b', 0.6, 0)); n.position.set(f.X(186) + Math.cos(a)*9.6, f.Y(21) + Math.sin(a)*9.6, 4.1); n.rotation.z = a; }
+  /* 背板 */
+  tnc(r, 27, 21);
+  rj11(r, 46.5, 21); rj11(r, 59.5, 21);
+  trs(r, 84.5, 21, {r:5.2}); trs(r, 100.5, 21, {r:5.2});
+  combo(r, 127, 21, {metalTab:true}); combo(r, 162, 21, {metalTab:true});
+  dcJack(r, 193.5, 20);
+  rbox(r.g, r.X(199.5), r.Y(15.5), 0, 4, 7, 4, 0.8, 0.3, M.plastic());   // 壓線夾
+  /* 天線：TNC 接頭＋轉向關節＋錐形桿（長度原廠未載，取 180 mm，④） */
+  const ant = new T3.Group(); ant.position.set(r.X(27), r.Y(21), 10.6); r.g.add(ant);
+  const amB = mat('antBase', '#151617', 0.45, 0.2);
+  cylZ(ant, 0, 0, 0, 6.2, 11, mat('antNut', '#b9bdc1', 0.35, 0.9), 6);
+  const joint = new T3.Group(); joint.position.set(0, 0, 15); ant.add(joint);
+  joint.add(mesh(geoKey('antJ', () => new T3.SphereGeometry(5.4, 20, 12)), amB));
+  const whip = mesh(geoKey('antW', () => { const g = new T3.CylinderGeometry(2.1, 4.6, 175, 20); g.translate(0, 87.5 + 4, 0); return g; }), amB);
+  const tip = mesh(geoKey('antT', () => new T3.SphereGeometry(2.2, 14, 8)), amB); tip.position.y = 179;
+  const rod = new T3.Group(); rod.add(whip); rod.add(tip); joint.add(rod);
+  /* 背板朝內時直立會穿過上下層，預設收平往機身中線；可切直立或卸下 */
+  rod.rotation.set(0, 0, 0);
+  if (antennaMode === 'flat') rod.rotation.z = -Math.PI/2;    // 沿面板橫放，指向本機中線
+  if (antennaMode === 'off') ant.visible = false;
+  Dv.g.userData.antenna = {ant, rod};
+  return Dv.g;
+}
+/* MI-909T 雙機上架套件：兩片 L 型鎖耳＋中間連接片（套件型號與外觀未查到實拍，④） */
+function buildMI909Pair(antennaMode){
+  const g = new T3.Group();
+  const a = buildMI909T(antennaMode), b = buildMI909T(antennaMode);
+  a.position.x = -105.4; b.position.x = 105.4;
+  g.add(a); g.add(b);
+  const km = mat('kitBlk', '#16171a', 0.6, 0.35);
+  /* 鎖耳從機身外緣 210.8 伸到面板外緣 241.3，孔心在 ±232.55 */
+  const EW = 241.3 - 210.8, EC = 210.8 + EW/2, hx = 232.55 - EC;
+  for (const s of [-1, 1]){
+    const eg = new T3.Group(); eg.position.set(s * EC, 0, 0); g.add(eg);
+    rbox(eg, 0, H1/2, 0, EW, H1, 2.4, 1.2, 0.3, km, EAR_V.map(v => rrHole(s * hx, H1/2 - v, 10.4, 6.4, 3.2)));
+    box(eg, s < 0 ? EW/2 - 2.4 : -EW/2, 0.8, -60, 2.4, H1 - 1.6, 60, km);      // 折到機身側面的那一翼
+    for (const v of EAR_V) rackScrew({g:eg, X:u => u, Y:v2 => H1 - v2}, s * hx, v, 2.4);
+  }
+  /* 中間連接片：鎖在兩台機身頂面靠前處 */
+  box(g, -40, H1 - 0.6, -46, 80, 1.6, 40, km);
+  for (const dx of [-30, -10, 10, 30]) screw(g, dx, H1 + 1, -26, 1.6, 'black').rotation.x = -Math.PI/2;
+  g.userData.pair = [a, b];
+  return g;
+}

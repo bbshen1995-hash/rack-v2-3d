@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>120426 Rack V2・3D 模型</title>
+<style>
+/*TOKENS*/
+
+:root{
+  --bg:#eef0f2; --panel:#faf8f5; --panel2:#ffffff; --line:rgba(42,38,34,.18);
+  --tx:#2a2622; --tx2:rgba(47,62,74,.74); --tx3:rgba(47,62,74,.56);
+  --ac:#2f3e4a; --ok:#4f655a; --warn:#8a6d3b; --bad:#a6463d;
+  --front:#7c8e9c; --rear:#a39a8f;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.55 "Noto Sans TC","PingFang TC","Helvetica Neue",Arial,sans-serif;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text}
+.card,.unit,.slot,#ctrls button,#opts label{-webkit-user-drag:none}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+#app{display:flex;height:100vh}
+
+/* ---------- panels ---------- */
+.side{width:298px;flex:0 0 298px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.side.right{border-right:none;border-left:1px solid var(--line);width:330px;flex:0 0 330px}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:0 0 auto}
+.tabs button{flex:1;padding:11px 6px;color:var(--tx2);border-bottom:2px solid transparent;font-size:13px}
+.tabs button.on{color:var(--tx);border-bottom-color:var(--ac);background:var(--panel2)}
+.scroll{overflow-y:auto;flex:1;min-height:0}
+.scroll::-webkit-scrollbar{width:9px}
+.scroll::-webkit-scrollbar-thumb{background:#c3cdd5;border-radius:5px}
+
+.filter{padding:8px 10px;border-bottom:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap}
+.filter input,.filter select{background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:5px;padding:5px 7px;font:inherit;font-size:12px}
+.filter input{flex:1;min-width:80px}
+
+.grp{padding:9px 12px 4px;color:var(--tx3);font-size:11px;letter-spacing:.06em;position:sticky;top:0;background:var(--panel);z-index:2}
+.card{margin:0 8px 5px;padding:8px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer}
+.card:hover{border-color:#7c8e9c}
+.card.on{border-color:var(--ac);background:#e8ecef}
+.card .n{font-size:12.5px;font-weight:600;line-height:1.35}
+.card .m{color:var(--tx2);font-size:11px;margin-top:3px;display:flex;gap:7px;flex-wrap:wrap}
+.pill{background:#ffffff;border-radius:4px;padding:0 5px;font-size:10.5px;color:var(--tx2)}
+.pill.u{color:#2f3e4a}.pill.d{color:#2f3e4a}.pill.half{color:#7a6e62}
+.pill.est{color:var(--warn);border:1px solid #7c8e9c}
+.pill.no{color:var(--bad)}
+.card.dim{opacity:.5}
+
+/* ---------- center ---------- */
+#center{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+@media (max-width:1180px){
+  #app{flex-direction:column;height:auto;min-height:100vh;overflow:auto}
+  body{overflow:auto}
+  .side,.side.right{width:auto;flex:0 0 auto;border:none;border-top:1px solid var(--line)}
+  .side .scroll{max-height:340px}
+  #center{flex:0 0 auto}
+  #viewwrap{flex:0 0 auto;height:56vh;min-height:360px}
+  #elev{max-width:680px}
+}
+#head{padding:9px 14px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;align-items:center;gap:14px;flex:0 0 auto}
+#head h1{font-size:14px;margin:0;font-weight:600}
+#head .sub{color:var(--tx2);font-size:11.5px}
+#viewwrap{position:relative;flex:1;min-height:0}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas.drag{cursor:grabbing}
+#ctrls{position:absolute;left:12px;top:12px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+#ctrls button{background:rgba(250,248,245,.94);border:1px solid var(--line);border-radius:5px;padding:4px 9px;font-size:11.5px;color:var(--tx2)}
+#ctrls button:hover{color:var(--tx);border-color:#7c8e9c}
+#ctrls button.on{color:var(--tx);border-color:var(--ac)}
+#opts{position:absolute;left:12px;bottom:12px;background:rgba(250,248,245,.94);border:1px solid var(--line);border-radius:7px;padding:9px 11px;font-size:11.5px;color:var(--tx2);display:flex;flex-direction:column;gap:5px}
+#opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
+#opts input[type=range]{width:96px}
+#legend{position:absolute;right:12px;top:12px;background:rgba(250,248,245,.94);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:11px;color:var(--tx2);line-height:1.7}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+
+/* ---------- elevation ---------- */
+#elev{display:flex;gap:10px;padding:10px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.bay{flex:1;min-width:0}
+.bay h3{margin:0 0 5px;font-size:11.5px;color:var(--tx2);font-weight:600;display:flex;justify-content:space-between}
+.rails{border:1px solid var(--line);border-radius:5px;background:#ffffff;padding:3px;position:relative}
+.slot{position:relative;border-radius:2px;margin-bottom:1px;background:#eef0f2;display:flex;align-items:center;justify-content:flex-end;padding-right:5px;color:rgba(47,62,74,.45);font-size:9px;cursor:pointer}
+.slot:hover{background:#e2e6ea}
+.slot.tgt{background:#c3cdd5;outline:1px solid var(--ac)}
+.unit{position:absolute;left:3px;right:3px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;cursor:grab;overflow:hidden;text-align:center;line-height:1.15;padding:0 4px;border:1px solid rgba(42,38,34,.25)}
+.unit.half{right:50.5%;font-size:9px;letter-spacing:-.02em}
+.unit.half.rt{left:50.5%;right:3px}
+.unit.f{background:#5d6b76;color:#f4f6f7}
+.unit.r{background:#8c847a;color:#f7f5f2}
+.unit.bad{outline:2px solid var(--bad);outline-offset:-2px}
+.unit .x{position:absolute;right:2px;top:1px;font-size:11px;color:rgba(255,255,255,.65);padding:0 3px;line-height:1}
+.unit .x:hover{color:#fff}
+
+/* ---------- report ---------- */
+#report{padding:10px 12px;font-size:12px}
+.rline{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid rgba(42,38,34,.18)}
+.rline b{font-weight:600}
+.msg{margin:6px 0;padding:7px 9px;border-radius:6px;font-size:11.5px;line-height:1.5}
+.msg.bad{background:#ffffff;border:1px solid rgba(166,70,61,.55);color:#6f2e28}
+.msg.warn{background:#ffffff;border:1px solid #b89a5e;color:#5f4b27}
+.msg.ok{background:#ffffff;border:1px solid #8fa698;color:#3d5247}
+h2.sec{font-size:11px;color:var(--tx3);letter-spacing:.06em;margin:14px 0 6px}
+table.cmp{width:100%;border-collapse:collapse;font-size:11px}
+table.cmp th{text-align:left;color:var(--tx3);font-weight:500;padding:4px 4px;border-bottom:1px solid var(--line)}
+table.cmp td{padding:4px 4px;border-bottom:1px solid rgba(42,38,34,.14)}
+table.cmp tr.fit td{color:#2f3e4a}
+table.cmp tr.nofit td{color:rgba(47,62,74,.5)}
+table.cmp tr.cur td{background:#e8ecef}
+table.cmp td.num{text-align:right;font-variant-numeric:tabular-nums}
+#ghost{position:fixed;pointer-events:none;z-index:99;background:#5d6b76;border:1px solid #2f3e4a;border-radius:4px;padding:3px 8px;font-size:11px;opacity:.9;display:none}
+.note{color:var(--tx3);font-size:11px;line-height:1.55;margin-top:8px}
+.side.right .scroll{padding-bottom:20px}
+kbd{background:#ffffff;border-radius:3px;padding:1px 4px;font-size:10.5px}
+
+/* ---------- 頂部存檔工具列 ---------- */
+#status{padding:7px 14px;border-bottom:1px solid var(--line);background:var(--panel2);
+  font-size:11.5px;line-height:1.5;color:var(--tx2);flex:0 0 auto}
+#status.lv-ok{color:var(--ok)} #status.lv-warn{color:var(--warn)} #status.lv-error{color:var(--bad)}
+#tools{margin-left:auto;display:flex;align-items:center;gap:6px;flex:0 0 auto}
+#tools button{background:var(--panel2);border:1px solid var(--line);border-radius:5px;
+  padding:4px 10px;font-size:11.5px;color:var(--tx2);white-space:nowrap}
+#tools button:hover{color:var(--tx);border-color:#7c8e9c}
+
+/* ---------- 美術改版（2026-09-23）：套 personal-design-style 的 Slate 配色與字體，只換外觀，版面與操作不動 ---------- */
+body{font-family:var(--font-latin),var(--font-body)}
+button{transition:background var(--duration) var(--ease-calm),border-color var(--duration) var(--ease-calm),color var(--duration) var(--ease-calm)}
+input[type=checkbox],input[type=range]{accent-color:#2f3e4a}
+#head h1{font-family:var(--font-heading);font-weight:700;letter-spacing:.08em;color:#2f3e4a}
+.tabs button{letter-spacing:.12em}
+.tabs button.on{background:transparent;color:#2f3e4a;font-weight:700;border-bottom-color:#2f3e4a}
+.grp{letter-spacing:.16em;font-weight:700}
+h2.sec{letter-spacing:.16em;font-weight:700;color:#2f3e4a}
+.card{border-radius:6px}
+.card.on{background:#fff;box-shadow:inset 3px 0 0 #2f3e4a}
+.card .n{color:#2f3e4a;font-weight:700}
+/* 規格標籤：細線框，不用色塊；推估值用虛線 */
+.pill{background:transparent;border:1px solid rgba(42,38,34,.18);border-radius:3px}
+.pill.u,.pill.d{border-color:#c3cdd5}
+.pill.est{border-style:dashed}
+.pill.no{border-color:rgba(166,70,61,.4)}
+.msg{border-left-width:3px;border-radius:4px}
+.msg.bad{border-left-color:#a6463d}
+.msg.warn{border-left-style:dashed}
+.msg.ok{border-left-color:#4f655a}
+#viewwrap{background:#e2e6ea}
+#opts,#legend{box-shadow:var(--shadow-soft)}
+#ctrls button{color:rgba(47,62,74,.8)}
+#ctrls button.on{background:#2f3e4a;color:#fafbf9;border-color:#2f3e4a}
+#tools button{background:#fff;color:rgba(47,62,74,.85)}
+#tools button:hover,#ctrls button:hover{color:#2f3e4a}
+table.cmp th{border-bottom-color:#c3cdd5;white-space:nowrap}
+table.cmp td:first-child{white-space:nowrap}
+.rline b{color:#2f3e4a}
+kbd{border:1px solid rgba(42,38,34,.18)}
+/* 比例尺：原版畫在左下角、被選項框蓋住，改成 three.js 後做成浮層放右下角 */
+#scale{position:absolute;right:16px;bottom:14px;font-size:10.5px;color:rgba(47,62,74,.6);text-align:center;pointer-events:none}
+#scale i{display:block;height:6px;border:1.5px solid #7c8e9c;border-top:0;margin-top:2px}
+/* ---------- 3D 模型頁專用 ---------- */
+#opts .og{display:flex;align-items:center;gap:7px}
+#opts .og>span:first-child{min-width:3.6em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden;background:#fff}
+.seg button{padding:2px 8px;font-size:11px;color:rgba(47,62,74,.8);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button.on{background:#2f3e4a;color:#fafbf9}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;white-space:nowrap;font-size:11px;font-weight:600;
+  padding:2px 7px;border-radius:4px;background:rgba(250,248,245,.92);border:1px solid var(--line);color:#2f3e4a;box-shadow:var(--shadow-soft)}
+.lab.f{border-left:3px solid #5d6b76}.lab.r{border-left:3px solid #8c847a}
+.card .note{margin-top:5px}
+.card .src{color:var(--tx3);font-size:10.5px;line-height:1.5;margin-top:4px;border-top:1px dashed rgba(42,38,34,.15);padding-top:4px}
+#hint{position:absolute;right:12px;top:12px;background:rgba(250,248,245,.94);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:11px;color:var(--tx2);line-height:1.7;box-shadow:var(--shadow-soft)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="center">
+    <div id="head"><h1 id="hName"></h1><span class="sub" id="hSpec"></span>
+      <div id="tools"><button id="btnPng">存成圖片</button></div></div>
+    <div id="viewwrap">
+      <canvas id="cv"></canvas>
+      <div id="ctrls"></div>
+      <div id="hint">拖曳旋轉・滾輪縮放・右鍵或 Shift 拖曳平移<br><span class="sw" style="background:#5d6b76"></span>前裝 <span class="sw" style="background:#8c847a;margin-left:8px"></span>後裝<br><span class="sw" style="background:#34506b"></span>StageCONNECT <span class="sw" style="background:#141516;margin-left:8px"></span>電源／DC</div>
+      <div id="opts"></div>
+    </div>
+  </div>
+  <div class="side right">
+    <div id="elev">
+      <div class="bay"><h3><span>前軌（正面）</span><span id="fCap"></span></h3><div class="rails" id="railsF"></div></div>
+      <div class="bay"><h3><span>後軌（背面）</span><span id="rCap"></span></h3><div class="rails" id="railsR"></div></div>
+    </div>
+    <div class="scroll"><div id="report"></div></div>
+  </div>
+</div>
+<script>/*THREE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
