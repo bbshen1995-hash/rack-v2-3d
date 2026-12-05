@@ -404,6 +404,11 @@ const T3 = THREE;
 const U = 44.45, PANEL_W = 482.6;
 function lin(hex){ return new T3.Color(hex).convertSRGBToLinear(); }
 
+/* 觸控裝置（手機、平板）記憶體上限低：iPhone Safari 的畫布總量約幾百 MB，原本 102 張貼圖畫布合計 6720 萬像素（約 256 MB）會超量，分頁開不起來。
+   觸控裝置貼圖密度減半、單邊上限 4096 px、陰影圖 2048，貼圖上傳 GPU 後把畫布縮成 1×1 釋放。桌機不變。 */
+const LOWMEM = matchMedia('(pointer:coarse)').matches;
+const TEX_Q = LOWMEM ? 0.5 : 1, TEX_MAX = LOWMEM ? 4096 : 8000;
+
 const cv = document.getElementById('cv');
 const renderer = new T3.WebGLRenderer({canvas:cv, antialias:true, preserveDrawingBuffer:true});
 renderer.outputEncoding = T3.sRGBEncoding;
@@ -415,7 +420,7 @@ scene.background = lin('#e2e6ea');
 const camera = new T3.PerspectiveCamera(32, 1, 5, 60000);
 scene.add(new T3.HemisphereLight(lin('#fffef2'), lin('#8a918c'), 0.6));
 const sun = new T3.DirectionalLight(lin('#fff7df'), 1.15);
-sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 1.2;
+sun.castShadow = true; sun.shadow.mapSize.set(LOWMEM ? 2048 : 4096, LOWMEM ? 2048 : 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 1.2;
 scene.add(sun); scene.add(sun.target);
 const fill = new T3.DirectionalLight(lin('#e9f2f2'), 0.3); scene.add(fill);
 /* 工具只有主光與冷補光；箱內很暗，另加一盞弱的背面補光，讓後裝面板看得到字 */
@@ -518,7 +523,7 @@ function rrHole(cx, cy, w, h, r){
 /* draw(ctx) 時 ctx 已縮放成 1 單位 = 1 mm，原點在左上 */
 function canvasTex(wmm, hmm, ppm, draw, opts){
   const o = opts || {};
-  const k = Math.min(ppm, 8000 / wmm, 8000 / hmm);
+  const k = Math.min(ppm * TEX_Q, TEX_MAX / wmm, TEX_MAX / hmm);
   const c = document.createElement('canvas');
   c.width = Math.max(4, Math.round(wmm * k)); c.height = Math.max(4, Math.round(hmm * k));
   const x = c.getContext('2d');
@@ -527,6 +532,7 @@ function canvasTex(wmm, hmm, ppm, draw, opts){
   const t = new T3.CanvasTexture(c);
   t.encoding = o.linear ? T3.LinearEncoding : T3.sRGBEncoding; t.anisotropy = MAXANISO;
   t.minFilter = T3.LinearMipmapLinearFilter;
+  if (LOWMEM) t.onUpdate = () => { c.width = 1; c.height = 1; };
   return t;
 }
 /* 字：f = 字型名、s = 字高 mm、w = 字重 */
