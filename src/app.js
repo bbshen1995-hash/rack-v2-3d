@@ -287,7 +287,7 @@ function renderReport(){
     <h2 class="sec">內部走線方案（12-04，示意）</h2>
     <div class="msg ok">第 6U：兩塊背板只隔 72 mm。StageCONNECT 改用直角 XLR、往左側通道出線；PL-PLUS C 只用背板右半第二組插座、低矮型直角頭朝下出線，左半三個寬插座空著（它們正對 StageCONNECT）。</div>
     <div class="msg ok">供電：DN4816-I 由 WING 的 StageCONNECT 供電（8.5 W）；DN4816-O 自備 12 V 變壓器，DC 座在第 5U（間隙 133 mm）。三顆變壓器束在第 1～4U 前方空格，線走右側通道。</div>
-    <div class="note">色環：橘＝WING → DN4816-I；綠＝DN4816-I → DN4816-O。直角頭尺寸、耗電 8.5／9 W、StageCONNECT 主端 18 W 都只來自搜尋摘要，未讀原頁；變壓器外型未查（④）。上架前仍要實際插一次。</div>
+    <div class="note">StageCONNECT 兩條線都是 Cordial CDMX 1（110 Ω、外徑 4.5 mm），四個線頭都是 Switchcraft AAA LP：兩顆 SLAVE 插公頭 AAA3MBLP，WING 與 DN4816-I MASTER 插母頭 AAA3FBLP。StageCONNECT 主端 12 V／18 W 照 Midas 官網（①）；耗電 8.5／9 W 只來自搜尋摘要，未讀原頁。變壓器：DN4816-O 原廠 12 V 2.5 A（料號 000-DVZ02-00010，③），外型照 Sweetwater 附件照（②）；MI-909T 原廠 12~15 V 0.5 A（①手冊），外型沒找到照片，是推定的（④）。上架前仍要實際插一次。</div>
     <div class="msg warn">第 5U：MI-909T 背板天線朝箱內，直立會穿過第 6U 與 WING 頂面，對面 DN4816-O 背板只隔 133 mm。模型預設「收平」，可切「直立」看干涉；走線方案不處理天線，要另用同軸線引出。</div>`;
   R.querySelectorAll('.card').forEach(c => c.onclick = () => focusItem(c.dataset.g));
 }

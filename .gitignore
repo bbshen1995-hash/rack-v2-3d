@@ -1,1 +1,4 @@
 .DS_Store
+# 第三方商品照（Sweetwater、Thomann）只留本機，不推公開 repo
+verify/ref/
+preview/12-*

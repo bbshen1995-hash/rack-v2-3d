@@ -184,7 +184,11 @@ function screwTex(kind){
     else { g.addColorStop(0, '#f2f3f4'); g.addColorStop(1, '#8d9296'); }
     x.fillStyle = g; x.fillRect(0, 0, 10, 10);
     x.strokeStyle = kind === 'black' ? '#050505' : '#3c4044'; x.lineWidth = 1.1; x.lineCap = 'round';
-    x.beginPath(); x.moveTo(2.6, 5); x.lineTo(7.4, 5); x.moveTo(5, 2.6); x.lineTo(5, 7.4); x.stroke();
+    if (kind === 'torx'){   // 六角星槽（DN4816 面板螺絲②）
+      x.fillStyle = '#2f3336'; x.beginPath();
+      for (let k = 0; k < 12; k++){ const a = k * Math.PI / 6 - Math.PI / 2, rr = k % 2 ? 1.45 : 2.55; x.lineTo(5 + Math.cos(a) * rr, 5 + Math.sin(a) * rr); }
+      x.closePath(); x.fill();
+    } else { x.beginPath(); x.moveTo(2.6, 5); x.lineTo(7.4, 5); x.moveTo(5, 2.6); x.lineTo(5, 7.4); x.stroke(); }
   }));
 }
 /* 面板上的盤頭螺絲：圓頂朝 +z */
@@ -192,7 +196,7 @@ function screw(parent, cx, cy, z0, r, kind){
   const key = 'screw' + r;
   const g = geoKey(key, () => {
     const g = new T3.SphereGeometry(r, 18, 8, 0, Math.PI*2, 0, Math.PI*0.42);
-    g.scale(1, 1, 0.55); g.rotateX(Math.PI/2);
+    g.scale(1, 0.55, 1); g.rotateX(Math.PI/2);   // 先壓圓頂軸（y）再轉到 +z；12-05 前誤壓 z，轉完變成垂直壓扁（Gemini 盲核指出）
     /* 球面 UV 換成平面投影，十字才會正 */
     const p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i)/(2*r), 0.5 + p.getY(i)/(2*r));

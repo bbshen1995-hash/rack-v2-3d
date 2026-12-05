@@ -6,84 +6,132 @@ const H1 = U - 0.8;          // 1U 面板實高 43.65
 const EAR_U = 8.75;
 const EAR_V = [6.35, 37.3];   // 1U 鎖耳兩孔（EIA 上下孔）
 
-/* ---------- Midas DN4816-I／-O ---------- */
+/* ---------- Midas DN4816-I／-O ----------
+   前後板座標：Sweetwater 原圖（-O 前板 16928 px、-I 前板 17705 px、-I 背板 14769 px）量得②，
+   見 research/Neutrik-與-DN4816-面板量測.md。-O 背板沿用 -I 座標（④）。 */
 function buildDN4816(kind){
-  const isIn = kind === 'I', W = 482.6, BW = 430, BH = 43, D = 169;
-  const cu = i => 57 + i * 24.5, cv = isIn ? 21.4 : 19.8;
+  const isIn = kind === 'I', W = 482.6, BW = 430, BH = 43, D = 135, EARW = 29;   // 機身深 135：側視照約 135、機底照約 129③；規格 169 推定含握把與背板接頭
+  const cu = i => 241.3 + (i - 7.5) * 24.51, cv = isIn ? 24.1 : 23.3;
+  const WT = '#eceeee';
+  const T = (x, s, u, v, cap, o) => txt(x, s, u, v, cap / 0.72, Object.assign({font:FONT.hel, weight:700, color:WT}, o || {}));
   const front = (x) => {
-    x.fillStyle = '#121314'; x.fillRect(0, 0, W, H1); grain(x, W, H1, 0.8, 21);
-    /* 黑面板內框（照片：銀耳之間略內凹的一塊）*/
-    rrect(x, 241.3, H1/2, 433, H1 - 2, 1.2, '#0f1011', 'rgba(255,255,255,.08)', 0.4);
-    txt(x, 'MIDAS', 42, 7.4, 4.2, {font:FONT.fut, color:'#eceeee', weight:700, sx:1.25, ls:0.6});
-    iconSCtag(x, 36, 29.5, 4.2, '#e6e8e8');
-    txt(x, isIn ? 'DN4816-I' : 'DN4816-O', 440, 7.4, 2.7, {font:FONT.din, color:'#e6e8e8'});
-    iconPower(x, 436, 29.3, 3.4, '#e6e8e8');
+    x.fillStyle = '#111213'; x.fillRect(0, 0, W, H1); grain(x, W, H1, 0.22, 21);
+    /* 黑面板退在銀框後：兩端靠鎖耳處畫一道內凹陰影 */
+    for (const [u0, s] of [[EARW, 1], [W - EARW, -1]]){
+      const g = x.createLinearGradient(u0, 0, u0 + s * 10, 0); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g; x.fillRect(Math.min(u0, u0 + s * 10), 0, 10, H1);
+    }
+    drawMidas(x, isIn ? 32.8 : 34.0, isIn ? 6.0 : 5.7, 18.4, 3.3, WT);
+    iconSCtag(x, isIn ? 41.4 : 42.3, isIn ? 28.6 : 28.0, 4.5, WT);
+    drawModelName(x, isIn ? 'DN4816-I' : 'DN4816-O', 439.0, 6.95, 2.5, isIn ? 19.0 : 20.2, WT);   // 寬扁方形字（r05②）
+    iconPower(x, 441.8, 28.0, 3.9, WT);
     for (let i = 0; i < 16; i++){
-      holeShadow(x, cu(i), cv, 12.5);
-      txt(x, (isIn ? 'IN ' : 'OUT ') + (i + 1), cu(i), 39.6, 1.8, {font:FONT.din, color:'#eceeee'});
+      holeShadow(x, cu(i), cv, 11.6);
+      T(x, (isIn ? 'IN ' : 'OUT ') + (i + 1), cu(i), isIn ? 38.1 : 37.4, 2.26);
     }
   };
   const rear = (x) => {
-    x.fillStyle = '#17181a'; x.fillRect(0, 0, BW, BH); grain(x, BW, BH, 0.6, 22);
-    const t = (s, u, v, sz, o) => txt(x, s, u, v, sz || 1.7, Object.assign({font:FONT.din, color:'#eceeee'}, o || {}));
-    x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 0.3;
-    for (const u of [172, 199, 270]){ x.beginPath(); x.moveTo(u, 4); x.lineTo(u, 40); x.stroke(); }
-    t('DC INPUT', 49, 8.6); iconDCpol(x, 49, 12, 3.2, '#eceeee'); t('12V ⎓ 2.5A', 49, 39.4, 1.3);
-    txt(x, 'MIDAS', 113, 19, 6, {font:FONT.fut, color:'#eceeee', weight:700, sx:1.25, ls:0.8});
-    t(isIn ? 'DN4816-I' : 'DN4816-O', 113, 27, 2);
-    t('USB', 185, 4.5); iconUsb(x, 185, 18.5, 5.2, '#eceeee');
-    t('ULTRANET', 234, 4.5);
-    if (isIn){ t('StageCONNECT 16 CH', 218, 19.6, 1.2); t('ANALOGUE IN 1–16', 251, 19.6, 1.2); t('OUTPUT 1', 218, 39.6, 1.3); t('OUTPUT 2', 251, 39.6, 1.3); }
-    else { t('ULTRANET 16 CH', 234, 19.6, 1.2); t('INPUT', 234, 39.6, 1.3); }
-    t('StageCONNECT', 313, 4.5); iconSCtag(x, 313, 10, 3.4, '#eceeee');
-    t('12V ⎓ 1.5A DC OUT', 339, 13.6, 1.15);
-    t('SLAVE', 288, 39.8, 1.4); t('MASTER', 339, 39.8, 1.4);
-    holeShadow(x, 288, 28, 11); holeShadow(x, 339, 28, 11);
+    x.fillStyle = '#17181a'; x.fillRect(0, 0, BW, BH); grain(x, BW, BH, 0.5, 22);
+    const t = (s, u, v, cap, o) => T(x, s, u, v, cap, o);
+    x.strokeStyle = 'rgba(236,238,238,.85)'; x.lineWidth = 0.3;
+    for (const u of [153.8, 181.0, 249.2]){ x.beginPath(); x.moveTo(u, 4.0); x.lineTo(u, 40.3); x.stroke(); }
+    t('DC INPUT', 31.3, 14.9, 2.2); iconDCpol(x, 31.3, 18.7, 5.6, WT); t('12V ⎓ 2.5A', 31.3, 38.8, 1.6);
+    drawMidas(x, 78.6, 15.4, 35.2, 6.5, WT);
+    drawModelName(x, isIn ? 'DN4816-I' : 'DN4816-O', 96.2, 28.0, 2.4, isIn ? 20.9 : 22.2, WT);    // 寬扁方形字（r07②）
+    t('USB', 167.6, 5.0, 2.0); iconUsb(x, 167.3, 21.2, 5.2, WT);
+    t('ULTRANET', 215.0, 5.0, 2.0);
+    if (isIn){ t('StageCONNECT 16 CH', 199.2, 21.2, 1.7); t('ANALOGUE IN 1–16', 230.8, 21.0, 1.7); t('OUTPUT 1', 199.2, 39.3, 2.2); t('OUTPUT 2', 230.8, 39.3, 2.2); }
+    else { t('ULTRANET 16 CH', 199.2, 21.2, 1.7); t('StageCONNECT 16 CH', 230.8, 21.2, 1.7); t('INPUT', 199.2, 39.3, 2.2); t('OUTPUT', 230.8, 39.3, 2.2); }
+    t('StageCONNECT', 294.2, 5.0, 2.0); iconSCtag(x, 293.9, 12.8, 4.0, WT);
+    t('12V ⎓ 1.5A DC OUT', 319.3, 8.8, 1.6);
+    t('SLAVE', 268.6, 39.1, 2.2); t('MASTER', 319.0, 39.1, 2.2);
+    holeShadow(x, 269.0, 22.8, 11.4); holeShadow(x, 319.3, 22.8, 11.4);
+    const sync = (u, c = 2.0) => { t('StageCONNECT', u, 5.0, 2.0); t('SYNCHRONISATION', u, 8.5, 2.0); iconSCtag(x, u, 12.8, 4.0, WT); t('SLAVE –', u - 6.1, 30.3, c, {align:'right'}); t('– MASTER', u + 6.1, 30.3, c, {align:'left'}); };
+    x.strokeStyle = WT; x.lineWidth = 0.3;
     if (isIn){
-      x.strokeStyle = '#eceeee'; x.lineWidth = 0.3;
-      x.beginPath(); x.moveTo(378, 26); x.lineTo(378, 23.6); x.lineTo(392, 23.6); x.lineTo(392, 26); x.stroke();
-      t('SLAVE', 385, 23.6, 1.3); t('0x16 –', 373.5, 28, 1.2, {align:'right'}); t('– 16x0', 396.5, 28, 1.2, {align:'left'}); t('16x16', 385, 32.8, 1.2);
-      t('StageCONNECT', 421, 19.2, 1.25); t('SYNCHRONISATION', 421, 21.4, 1.25); iconSCtag(x, 421, 24.4, 2.8, '#eceeee');
-      t('SLAVE –', 414, 28, 1.2, {align:'right'}); t('– MASTER', 428, 28, 1.2, {align:'left'});
+      x.beginPath(); x.moveTo(350.1, 25.4); x.lineTo(350.1, 22.6); x.lineTo(355.4, 22.6); x.moveTo(365.2, 22.6); x.lineTo(370.6, 22.6); x.lineTo(370.6, 25.4);
+      x.moveTo(360.3, 33.1); x.lineTo(360.3, 34.9); x.stroke();
+      t('SLAVE', 360.3, 22.6, 2.0); t('0x16 –', 355.0, 30.3, 2.0, {align:'right'}); t('– 16x0', 365.6, 30.3, 2.0, {align:'left'}); t('16x16', 360.3, 36.9, 2.0);
+      sync(401.7);
     } else {
-      t('StageCONNECT', 385, 19.2, 1.25); t('SYNCHRONISATION', 385, 21.4, 1.25);
-      t('SLAVE –', 378, 28, 1.2, {align:'right'}); t('– MASTER', 392, 28, 1.2, {align:'left'}); t('ULTRANET', 385, 32.8, 1.15);
-      t('OUTPUT MODE', 421, 21.4, 1.25);
-      t('INDIVIDUAL –', 414, 28, 1.1, {align:'right'}); t('– SHARED', 428, 28, 1.1, {align:'left'});
+      sync(360.3, 1.6); t('ULTRANET', 360.3, 36.9, 1.9); x.beginPath(); x.moveTo(360.3, 33.1); x.lineTo(360.3, 34.9); x.stroke();   // -O 背板照：同步撥桿在 360、OUTPUT MODE 在 401.7
+      t('INDIVIDUAL –', 395.6, 30.3, 1.5, {align:'right'}); t('– SHARED', 407.8, 30.3, 1.6, {align:'left'}); t('OUTPUT MODE', 401.7, 36.9, 1.9);
     }
   };
   const side = (x, right) => {
     x.fillStyle = '#17181a'; x.fillRect(0, 0, D, BH); grain(x, D, BH, 0.5, right ? 31 : 32);
-    /* 側板：靠前端 3 排 × 4 組長圓角槽（Sweetwater 側視照）② */
-    const f0 = right ? 18 : D - 18 - 4*15;
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) rrect(x, f0 + 7 + c*15, 10 + r*7.5, 12, 3, 1.5, '#050506');
+    /* 側板：上半部 3 排 × 4 欄長圓角槽，前端約 21 mm 實心、排到距機背約 15 mm（Thomann 斜俯照 r10 右圖量比例③；
+       12-05 前誤判成擠在前半段，Gemini 盲核指出）。欄距 26、槽長 20.5；排距 5.1、槽高 2.9（Sweetwater 側斜照 r04③） */
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++){
+      const fromFront = 31.25 + c*26;
+      rrect(x, right ? fromFront : D - fromFront, 6.2 + r*5.1, 20.5, 2.9, 1.45, '#050506');
+    }
     circ(x, right ? 6 : D - 6, BH/2, 1.6, '#2c2e31');
   };
-  const top = (x) => { x.fillStyle = '#18191b'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 33); for (const u of [6, 215, 424]) circ(x, u, 4, 1.4, '#3a3c3f'); };
-  const Dv = chassis({w:W, h:H1, t:2.4, bw:BW, bh:BH, d:D, front, rear, side, top, ppm:7, rearPpm:8, panelMetal:0.2, panelRough:0.7});
+  /* 機底：中央銘牌約 103×65、四角方形墊（Thomann 機底照②，尺寸比例換算③） */
+  const bottom = (x) => { x.fillStyle = '#18191b'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 34);
+    for (const u of [32, BW - 32]) for (const v of [24, D - 26]) rrect(x, u, v, 15, 15, 2, '#0d0e0f', '#2a2c2e', 0.4);
+    rrect(x, BW/2, D*0.47, 103, 65, 2, '#232527', '#3a3c3f', 0.4); txtFit(x, 'MIDAS', BW/2, D*0.47 + 20, 4, 20, {color:'#cfd1d3'});
+    x.fillStyle = '#e8e9ea'; x.fillRect(BW/2 - 12, D*0.47 - 30, 24, 5); };
+  const top = (x) => { x.fillStyle = '#18191b'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 33);
+    /* 頂蓋四角各一顆黑色沉頭螺絲（Thomann 斜俯照 r10②） */
+    for (const u of [7, BW - 7]) for (const v of [6, D - 6]){ circ(x, u, v, 2.0, '#0e0f10'); circ(x, u, v, 2.0, null, '#34363a', 0.35); circ(x, u, v, 0.7, '#050505'); } };
+  const Dv = chassis({w:W, h:H1, t:2.4, bw:BW, bh:BH, d:D, front, rear, side, top, bottom, ppm:16, rearPpm:18, panelMetal:0.2, panelRough:0.7});
   const f = Dv.front, r = Dv.rear;
-  /* 銀色鑄造鎖耳（前面板兩端的耳罩），每側 2 孔 */
-  const silver = mat('castSilver', '#b9bdc1', 0.42, 0.85);
+  /* 銀色鑄造前框（Sweetwater 側視 12500 px 正側照量測③，斜視與 Thomann 機底照佐證②）：黑面板面＝法蘭背面＝機架安裝面；
+     法蘭厚 8 mm，上下孔位在側開凹槽裡；中段握把與靠面板的內欄凸到面板前約 24.7／23.7 mm；上下銀條深 8 mm。
+     Thomann 機底照（800 px、帶透視）量得握把約 30 mm，判為偏大，未採用。整台子物件往後移 2.4 mm，安裝面維持在原本的 z −2.4 */
+  const silver = mat('castSilver', '#c3c6c9', 0.38, 0.85);
+  const ZR = 0, FL = 8, GRIP = 24.7, INNER = 24.7, OUTW = 18.5;   // 握把與內欄同面（斜視照：連續面）
   for (const s of [-1, 1]){
-    const cx = s < 0 ? 12 : W - 12;
-    const ear = rbox(f.g, f.X(cx), f.Y(H1/2), -2.4, 24, H1, 6.4, 2.4, 1.2, silver,
-      EAR_V.map(v => rrHole(s < 0 ? EAR_U - cx : (W - EAR_U) - cx, H1/2 - v, 6.6, 6.6, 3.3)));
-    /* 階梯缺口：耳朵內側上下各一道 */
-    for (const v of [1.2, H1 - 1.2]) box(f.g, f.X(s < 0 ? 22 : W - 24), f.Y(v) - 1.2, 3.6, 2, 2.4, 0.6, mat('castShade', '#7d8186', 0.5, 0.7));
+    const cx = s < 0 ? EARW/2 : W - EARW/2, hu = s < 0 ? EAR_U : W - EAR_U;
+    const ox = s < 0 ? OUTW/2 : W - OUTW/2, ix = s < 0 ? (OUTW + EARW)/2 : W - (OUTW + EARW)/2;
+    rbox(f.g, f.X(cx), f.Y(H1/2), ZR, EARW, H1, FL, 1.6, 0.8, silver, EAR_V.map(v => rrHole(hu - cx, H1/2 - v, 10.2, 7.2, 3.6)));
+    rbox(f.g, f.X(ox), f.Y(21.4), ZR + FL - 0.5, OUTW, 16.8, GRIP - FL + 0.5, 3.2, 1.8, silver);
+    /* 內欄是握把：上下兩段實心，中段只剩前面一根 6 mm 厚的握把樑，樑後到法蘭是朝面板側開口的指槽，高約 15 mm
+       （Sweetwater 斜視照 r05 看右耳內側、Thomann r10 左圖看左耳內側②；12-05 前做成整塊實心，Gemini 盲核指出） */
+    const IW = EARW - OUTW, CY = 21.4, CH = 15, BAR = 6, BD = INNER - BAR - FL + 1.0;
+    rbox(f.g, f.X(ix), f.Y(H1/2), INNER - BAR, IW, H1, BAR, 2.4, 1.4, silver);   // 前面連續的握把面
+    /* 12-05 第四輪照 r05②③：指槽在靠法蘭處開口高約 31 mm（上下只剩約 6 mm 實心），往前以 S 形曲面收窄，
+       到握把樑後方約 12 mm。做法：側面輪廓（z 對 y）擠出成上下兩塊，外側留 1.5 mm 薄壁 */
+    const z0 = ZR + FL - 0.5, z1 = INNER - BAR, zm = z0 + 0.6 * (z1 - z0), L = zm - z0, WALL = 1.5;
+    const yc = f.Y(CY), yT = f.Y(0), yB = f.Y(H1), dir = Math.sign(yT - yB), MOUTH = 15.5, NECK = 6;
+    const piece = (sg) => {   // sg = +1 上塊、−1 下塊
+      const sh = new T3.Shape(), edge = sg > 0 ? yT : yB, a = yc + sg * dir * MOUTH, b = yc + sg * dir * NECK;
+      sh.moveTo(z0, edge); sh.lineTo(z1, edge); sh.lineTo(z1, b); sh.lineTo(zm, b);
+      sh.bezierCurveTo(zm - 0.5 * L, b, z0 + 0.5 * L, a, z0, a); sh.closePath();
+      return sh;
+    };
+    const uA = s < 0 ? OUTW + WALL : W - EARW, uB = s < 0 ? EARW : W - OUTW - WALL;
+    const xA = f.X(uA), xB = f.X(uB), dep = Math.abs(xA - xB);
+    for (const sg of [1, -1]){
+      const g = new T3.ExtrudeGeometry(piece(sg), {depth:dep - 0.6, bevelEnabled:true, bevelThickness:0.3, bevelSize:0.3, bevelSegments:2, curveSegments:12});
+      g.translate(0, 0, 0.3); g.rotateY(-Math.PI / 2);
+      const me = mesh(g, silver); me.position.set(Math.max(xA, xB), 0, 0); f.g.add(me);
+    }
+    rbox(f.g, f.X(s < 0 ? OUTW + WALL/2 : W - OUTW - WALL/2), f.Y(H1/2), z0, WALL, H1, z1 - z0, 0.5, 0.2, silver);   // 外側薄壁
   }
-  for (const u of [EAR_U, W - EAR_U]) for (const v of EAR_V) rackScrew(f, u, v, 4);
-  for (let i = 0; i < 16; i++) isIn ? combo(f, cu(i), cv, {metalTab:true}) : xlrM(f, cu(i), cv, {shell:'black'});
-  led(f, 48.4, 29.5, '#ff3b30', true, 1.3);
-  led(f, 445.6, 29.3, '#3b6cff', true, 1.3);
-  /* 背板零件（接頭中心距上緣 28） */
-  dcJack(r, 49, 25, {locking:true});
-  usbB(r, 185, 28);
-  if (isIn){ rj45(r, 218, 28, {leds:true, ledsOn:true}); rj45(r, 251, 28, {leds:true, ledsOn:false}); }
-  else rj45(r, 234, 28, {leds:true, ledsOn:true});
-  xlrF(r, 288, 28, {metalTab:true});
-  xlrM(r, 339, 28);
-  slideSw(r, 385, 28, isIn ? 0 : -1);
-  slideSw(r, 421, 28, isIn ? 1 : -1);
+  /* 上下銀條（2.8／3.0 mm 高），前緣與法蘭同高，包住退在框內的黑面板 */
+  box(f.g, f.X(EARW - 1), f.Y(2.8), 0, W - 2*EARW + 2, 2.8, ZR + FL, silver);
+  box(f.g, f.X(EARW - 1), f.Y(H1), 0, W - 2*EARW + 2, 3.0, ZR + FL, silver);
+  for (const u of [EAR_U, W - EAR_U]) for (const v of EAR_V) rackScrew(f, u, v, ZR + FL);
+  for (let i = 0; i < 16; i++) isIn ? combo(f, cu(i), cv, {series:'A', screwKind:'torx'}) : xlrM(f, cu(i), cv, {series:'A', screwKind:'torx'});
+  /* 指示燈：SC 紅、電源藍（Thomann 通電照②） */
+  for (const [u, v, col] of [[isIn ? 41.8 : 42.5, isIn ? 32.8 : 32.5, '#ff3b30'], [441.9, 32.3, '#3b6cff']]){
+    ring(f, u, v, 1.3, 1.75, 0.4, mat('ledBez', '#222426', 0.4, 0.3));
+    led(f, u, v, col, true, 1.3);
+  }
+  /* 背板零件 */
+  dcJack(r, 31.3, 27.5, {locking:true});
+  usbB(r, 167.6, 29.9);
+  /* 背板 RJ45 沒有 LED、開口內黑色；兩顆 XLR 都是銀色 Torx 螺絲，孔距 19.8 × 19.8（r06 量得②） */
+  rj45(r, 199.2, 29.4, {dark:true}); rj45(r, 230.8, 29.4, {dark:true});
+  xlrF(r, 269.0, 22.8, {series:'A', metalTab:true, screwKind:'torx'});
+  xlrM(r, 319.3, 22.8, {series:'A', screwKind:'torx'});
+  slideSw(r, 360.3, 30.3, isIn ? 0 : -1);
+  slideSw(r, 401.7, 30.3, isIn ? 1 : -1);
+  /* 沒有後鎖耳：Thomann 機底照 r09 機背兩角無外凸②；Sweetwater 背板照兩端那片帶孔黑耳是前鎖耳背面的透視（比背板矮）。12-05 前誤加，Gemini 盲核指出 */
+  for (const c of Dv.g.children) c.position.z -= 2.4;
   return Dv.g;
 }
 

@@ -11,7 +11,7 @@ function chassis(o){
   const edge = o.bodyMat || M.chassis();
   const side = (right) => o.side ? texMat(canvasTex(o.d, o.bh, 4, (x) => o.side(x, right)), 0.65, 0.3) : edge;
   const mats = [side(true), side(false),
-    o.top ? texMat(canvasTex(o.bw, o.d, 3, o.top), 0.6, 0.3) : edge, edge, edge,
+    o.top ? texMat(canvasTex(o.bw, o.d, 3, o.top), 0.6, 0.3) : edge, o.bottom ? texMat(canvasTex(o.bw, o.d, 3, o.bottom), 0.6, 0.3) : edge, edge,
     o.rear ? texMat(canvasTex(o.bw, o.bh, o.rearPpm || 7, o.rear), 0.55, 0.25) : edge];
   const body = mesh(new T3.BoxGeometry(o.bw, o.bh, o.d), mats);
   body.position.set(0, yb + o.bh/2, -o.d/2); g.add(body);

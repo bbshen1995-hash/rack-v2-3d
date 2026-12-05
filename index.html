@@ -557,7 +557,11 @@ function screwTex(kind){
     else { g.addColorStop(0, '#f2f3f4'); g.addColorStop(1, '#8d9296'); }
     x.fillStyle = g; x.fillRect(0, 0, 10, 10);
     x.strokeStyle = kind === 'black' ? '#050505' : '#3c4044'; x.lineWidth = 1.1; x.lineCap = 'round';
-    x.beginPath(); x.moveTo(2.6, 5); x.lineTo(7.4, 5); x.moveTo(5, 2.6); x.lineTo(5, 7.4); x.stroke();
+    if (kind === 'torx'){   // 六角星槽（DN4816 面板螺絲②）
+      x.fillStyle = '#2f3336'; x.beginPath();
+      for (let k = 0; k < 12; k++){ const a = k * Math.PI / 6 - Math.PI / 2, rr = k % 2 ? 1.45 : 2.55; x.lineTo(5 + Math.cos(a) * rr, 5 + Math.sin(a) * rr); }
+      x.closePath(); x.fill();
+    } else { x.beginPath(); x.moveTo(2.6, 5); x.lineTo(7.4, 5); x.moveTo(5, 2.6); x.lineTo(5, 7.4); x.stroke(); }
   }));
 }
 /* 面板上的盤頭螺絲：圓頂朝 +z */
@@ -565,7 +569,7 @@ function screw(parent, cx, cy, z0, r, kind){
   const key = 'screw' + r;
   const g = geoKey(key, () => {
     const g = new T3.SphereGeometry(r, 18, 8, 0, Math.PI*2, 0, Math.PI*0.42);
-    g.scale(1, 1, 0.55); g.rotateX(Math.PI/2);
+    g.scale(1, 0.55, 1); g.rotateX(Math.PI/2);   // 先壓圓頂軸（y）再轉到 +z；12-05 前誤壓 z，轉完變成垂直壓扁（Gemini 盲核指出）
     /* 球面 UV 換成平面投影，十字才會正 */
     const p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i)/(2*r), 0.5 + p.getY(i)/(2*r));
@@ -625,29 +629,74 @@ function decal(f, u, v, w, h, m, z){
 const FACE = {};
 function faceMat(key, r, draw, rough, metal, emissive){
   if (FACE[key]) return FACE[key];
-  const t = canvasTex(2*r, 2*r, 40, x => { x.translate(r, r); draw(x); });
+  const t = canvasTex(2*r, 2*r, 64, x => { x.translate(r, r); draw(x); });
   const m = texMat(t, rough == null ? 0.5 : rough, metal || 0);
   if (emissive){ m.emissiveMap = t; m.emissive = new T3.Color(1, 1, 1); }
   return (FACE[key] = m);
 }
-/* XLR 母座正面：三孔 */
-function drawXlrF(x, r){
-  circ(x, 0, 0, r, '#151617');
-  const g = x.createRadialGradient(0, -r*0.3, 1, 0, 0, r); g.addColorStop(0, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
-  circ(x, 0, 0, r, g);
-  for (const [px, py] of [[-4.45, -2.1], [4.45, -2.1], [0, 4.3]]){ circ(x, px, py, 1.25, '#000'); circ(x, px, py, 1.25, null, '#3a3b3c', 0.25); }
-  /* 定位槽 */
-  x.fillStyle = '#000'; x.fillRect(-1, -r + 0.6, 2, 1.6);
+/* ---------- Neutrik XLR／combo 尺寸（research/Neutrik-與-DN4816-面板量測.md） ----------
+   D 系列：開孔 ⌀24、安裝孔 19.0×24.0（左上、右下）①
+   A 系列：開孔 ⌀22、安裝孔 19.8×19.8 ①；DN4816 前後板實機是這型②
+   Combo I 系列（NCJ6FI-S）：開孔 ⌀23.8、安裝孔 20.0×23.0 ①；DN4816-I 實機量得 20×20（CA）②
+   針位：正面看母座 2 左 1 右、公座 1 左 2 右，3 在下（型錄 p.21 圖面量得，±0.3）① */
+const NX = {
+  pin:{dx:4.0, dy3:3.85},
+  screw:{D:[9.5, 12.0], A:[9.9, 9.9], I:[10.0, 11.5], CA:[10.0, 10.0]},
+};
+function nxScrews(f, u, v, key, o){
+  if (o.screws === false) return;
+  const [sx, sy] = NX.screw[key], r = o.screwR || 2.2;
+  screw(f.g, f.X(u - sx), f.Y(v - sy), 0, r, o.screwKind);
+  screw(f.g, f.X(u + sx), f.Y(v + sy), 0, r, o.screwKind);
 }
-/* combo 正面：XLR 三孔＋中間 6.3 mm 孔 */
+/* 依量測寬度橫向縮放的字：cap 為大寫字高（mm），w 為整串字寬 */
+function txtFit(x, s, cx, cy, cap, w, o){
+  const opt = Object.assign({font:FONT.hel, weight:700}, o || {}), size = cap / 0.72;
+  x.save(); x.font = opt.weight + ' ' + size + 'px ' + opt.font; const mw = x.measureText(s).width; x.restore();
+  txt(x, s, cx, cy, size, Object.assign(opt, {sx:w / mw}));
+}
+/* Midas 字標：粗筆畫實心的 m I D A S；(x0, y0) 左上，w×h 外框 */
+function drawMidas(x, x0, y0, w, h, col){
+  const e = 0.08, k = w / (5.55 * h);
+  x.save(); x.translate(x0, y0); x.scale(k * h, h);
+  const P = () => {
+    x.beginPath();
+    x.moveTo(e, 1); x.lineTo(e, 0.32); x.quadraticCurveTo(e, e, 0.3, e); x.lineTo(0.5, e); x.quadraticCurveTo(0.775, e, 0.775, 0.32); x.lineTo(0.775, 1);
+    x.moveTo(0.775, 0.32); x.quadraticCurveTo(0.775, e, 1.05, e); x.lineTo(1.25, e); x.quadraticCurveTo(1.55 - e, e, 1.55 - e, 0.32); x.lineTo(1.55 - e, 1);
+    x.moveTo(1.8, e); x.lineTo(1.8, 1 - e);
+    x.moveTo(2.05 + e, e); x.lineTo(2.05 + e, 1 - e); x.lineTo(2.6, 1 - e); x.quadraticCurveTo(3.05 - e, 1 - e, 3.05 - e, 0.62); x.lineTo(3.05 - e, 0.38); x.quadraticCurveTo(3.05 - e, e, 2.6, e); x.closePath();
+    x.moveTo(3.3 + e, 1); x.lineTo(3.3 + e, 0.38); x.quadraticCurveTo(3.3 + e, e, 3.72, e); x.lineTo(3.88, e); x.quadraticCurveTo(4.3 - e, e, 4.3 - e, 0.38); x.lineTo(4.3 - e, 1);
+    x.moveTo(3.3 + e, 0.62); x.lineTo(4.3 - e, 0.62);
+    x.moveTo(5.55 - e, e); x.lineTo(4.95, e); x.quadraticCurveTo(4.55 + e, e, 4.55 + e, 0.29); x.quadraticCurveTo(4.55 + e, 0.5, 4.95, 0.5); x.lineTo(5.15, 0.5);
+    x.quadraticCurveTo(5.55 - e, 0.5, 5.55 - e, 0.75); x.quadraticCurveTo(5.55 - e, 1 - e, 5.15, 1 - e); x.lineTo(4.55 + e, 1 - e);
+  };
+  x.lineJoin = 'round'; x.lineCap = 'butt';
+  P(); x.strokeStyle = col; x.lineWidth = 0.19; x.stroke();   // 實心粗筆畫（Sweetwater 背板照 r07②；12-05 前多畫一道暗中線，看起來像空心字）
+  x.restore();
+}
+/* XLR 母座絕緣座（半徑 r ≈ 7.9） */
+function drawXlrF(x, r){
+  circ(x, 0, 0, r, '#141516');
+  const g = x.createRadialGradient(0, -r*0.35, 0.5, 0, 0, r); g.addColorStop(0, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(0,0,0,.35)');
+  circ(x, 0, 0, r, g);
+  const P = NX.pin;
+  [[-P.dx, 0, '2'], [P.dx, 0, '1'], [0, P.dy3, '3']].forEach(([px, py, n]) => {
+    circ(x, px, py, 1.3, '#020202'); circ(x, px, py, 1.3, null, '#3b3c3e', 0.22);
+    txt(x, n, n === '3' ? px + 2.1 : px, n === '3' ? py - 0.6 : py - 2.5, 1.5, {font:FONT.hel, color:'#2b2d30', weight:500});   // 實機是同色壓紋，幾乎看不見（r06②）
+  });
+  x.fillStyle = '#030303'; x.fillRect(-1.2, -r, 2.4, 1.9);    // 頂端鎖槽
+}
+/* combo 絕緣座（半徑 r ≈ 8.1）：十字開口＝6.35 導孔居中，XLR 1／2 在左右 ±4.35、3 在下 4.0（DN4816-I 實機②） */
 function drawCombo(x, r){
   circ(x, 0, 0, r, '#121314');
-  circ(x, 0, 0, r - 0.6, null, '#2b2c2e', 0.5);
-  for (const [px, py] of [[-5.6, -2.9], [5.6, -2.9], [0, 6.2]]){ circ(x, px, py, 1.15, '#000'); }
-  circ(x, 0, 0, 4.4, '#000'); circ(x, 0, 0, 4.4, null, '#4a4b4d', 0.35);
-  circ(x, 0, 0, 3.2, '#050505');
-  x.fillStyle = '#000'; x.fillRect(-1, -r + 0.8, 2, 1.8);
-  txt(x, 'NEUTRIK', 0, r - 1.7, 0.9, {font:FONT.hel, color:'#3c3d3f', weight:700});
+  const g = x.createRadialGradient(0, -r*0.4, 0.5, 0, 0, r); g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
+  circ(x, 0, 0, r, g);
+  const k = '#020202';
+  x.fillStyle = k; x.fillRect(-4.35, -0.75, 8.7, 1.5); x.fillRect(-0.85, 0, 1.7, 4.0);
+  rrect(x, -4.35, 0, 2.3, 2.8, 0.5, k); rrect(x, 4.35, 0, 2.3, 2.8, 0.5, k); rrect(x, 0, 4.0, 2.6, 2.3, 0.5, k);
+  circ(x, 0, 0, 3.25, k); circ(x, 0, 0, 3.25, null, '#3c3e41', 0.25);
+  txtFit(x, 'NEUTRIK', 0, -4.9, 1.15, 10.4, {font:FONT.hel, weight:800, color:'#2f3134'});
+  x.fillStyle = '#030303'; x.fillRect(-1.2, -r, 2.4, 1.6);
 }
 /* etherCON 正面：方形 RJ45 開口 */
 function drawEthercon(x, r){
@@ -656,50 +705,92 @@ function drawEthercon(x, r){
   x.fillStyle = '#b88a2a'; for (let i = 0; i < 8; i++) x.fillRect(-4.4 + i*1.25, -4, 0.5, 2.2);
   x.fillStyle = '#0b0b0b'; x.fillRect(-2.5, 5, 5, 1.6);
 }
-/* XLR 公座：黑色絕緣體＋三針（針另外做幾何） */
+/* XLR 公座絕緣座（半徑 r ≈ 7.0）：上方 N 字標與 NEUTRIK、針號、下緣小方槽（DN4816-O 實機②） */
 function drawXlrM(x, r){
-  circ(x, 0, 0, r, '#0e0f10');
-  circ(x, 0, 0, r - 0.3, null, '#2a2b2d', 0.4);
-  for (const [px, py] of [[-4.45, -2.1], [4.45, -2.1], [0, 4.3]]) circ(x, px, py, 1.5, '#1c1d1e');
-  x.fillStyle = '#000'; x.fillRect(-1.3, -r, 2.6, 2.2);
-  txt(x, '1', 5.6, 1.3, 1.1, {font:FONT.hel, color:'#3a3b3d'}); txt(x, '2', -5.6, 1.3, 1.1, {font:FONT.hel, color:'#3a3b3d'}); txt(x, '3', 2.4, 6.3, 1.1, {font:FONT.hel, color:'#3a3b3d'});
+  circ(x, 0, 0, r, '#0d0e0f');
+  circ(x, 0, 0, r - 0.25, null, '#26272a', 0.35);
+  const c = '#25272a';   // 同色壓紋，實機照上幾乎看不見（r05、r06②）
+  circ(x, 0, -5.0, 0.95, null, c, 0.22); txt(x, 'N', 0, -4.95, 1.25, {font:FONT.hel, color:c, weight:800});
+  txtFit(x, 'NEUTRIK', 0, -2.9, 1.05, 9.6, {font:FONT.hel, weight:800, color:c});
+  const P = NX.pin;
+  for (const [px, py] of [[-P.dx, 0], [P.dx, 0], [0, P.dy3]]) circ(x, px, py, 1.25, '#18191a');
+  txt(x, '1', -4.7, 2.1, 1.4, {font:FONT.hel, color:c, weight:500}); txt(x, '2', 4.7, 2.1, 1.4, {font:FONT.hel, color:c, weight:500}); txt(x, '3', 0, 1.6, 1.4, {font:FONT.hel, color:c, weight:500});
+  x.fillStyle = '#030303'; x.fillRect(-0.9, r - 1.4, 1.8, 1.0);
 }
-/* PUSH 鎖扣片（金屬彈片） */
-function pushTab(f, u, v, metal){
+/* PUSH 鎖扣片：圓頭舌片＋頂端鉚釘＋壓印 PUSH（D 系列 9.9×7.5①；DN4816 實機 9.8×5.2～5.6②） */
+function pushTab(f, u, v, metal, w, h, arch){
+  w = w || 9.8; h = h || 6.0;
   const m = metal ? M.nickel() : mat('pushBlk', '#2a2b2d', 0.45, 0.3);
-  rbox(f.g, f.X(u), f.Y(v), 0, 7.4, 4.2, 1.6, 1.4, 0.3, m);
-  if (!FACE.pushTxt) FACE.pushTxt = texMat(canvasTex(7.4, 4.2, 40, x => {
-    x.fillStyle = 'rgba(0,0,0,0)'; txt(x, 'PUSH', 3.7, 2.2, 2.1, {font:FONT.din, color:'#2b2b2b', weight:700});
+  if (arch){
+    /* DN4816 背板 SLAVE（r06②）：上緣大圓弧、下緣近直角，頂端圓形標誌，PUSH 壓印在下半 */
+    const g = geoKey('pushArch' + w + 'x' + h, () => {
+      const s = new T3.Shape(), x0 = -w/2, x1 = w/2, y0 = -h/2, y1 = h/2, rt = Math.min(h * 0.62, w/2 - 0.01), rb = 0.5;
+      s.moveTo(x0 + rb, y0); s.lineTo(x1 - rb, y0); s.quadraticCurveTo(x1, y0, x1, y0 + rb);
+      s.lineTo(x1, y1 - rt); s.quadraticCurveTo(x1, y1, x1 - rt, y1); s.lineTo(x0 + rt, y1);
+      s.quadraticCurveTo(x0, y1, x0, y1 - rt); s.lineTo(x0, y0 + rb); s.quadraticCurveTo(x0, y0, x0 + rb, y0);
+      const e = new T3.ExtrudeGeometry(s, {depth:0.7, bevelEnabled:true, bevelThickness:0.25, bevelSize:0.25, bevelSegments:2, curveSegments:10});
+      e.translate(0, 0, 0.25); return e;
+    });
+    const me = mesh(g, m); me.position.set(f.X(u), f.Y(v), 0); f.g.add(me);
+    const key = 'pushArchTxt' + w + 'x' + h;
+    if (!FACE[key]) FACE[key] = texMat(canvasTex(w, h, 64, x => {
+      x.strokeStyle = 'rgba(60,62,66,.9)'; x.lineWidth = 0.18; x.beginPath(); x.arc(w / 2, 1.45, 1.05, 0, Math.PI * 2); x.stroke();
+      txt(x, 'N', w / 2, 1.85, 1.1, {font:FONT.hel, color:'rgba(60,62,66,.9)', weight:700});
+      txtFit(x, 'PUSH', w / 2, h * 0.76, h * 0.3, w * 0.62, {font:FONT.hel, color:'rgba(52,54,58,.9)', weight:700});
+    }), 0.5, 0, {transparent:true});
+    decal(f, u, v, w, h, FACE[key], 1.22);
+    return;
+  }
+  rbox(f.g, f.X(u), f.Y(v), 0, w, h, 1.4, Math.min(w, h) * 0.46, 0.35, m);
+  cylZ(f.g, f.X(u), f.Y(v - h * 0.24), 1.4, 0.95, 0.45, m, 16);
+  const key = 'pushTxt' + w + 'x' + h;
+  if (!FACE[key]) FACE[key] = texMat(canvasTex(w, h, 64, x => {
+    txtFit(x, 'PUSH', w / 2, h * 0.66, h * 0.28, w * 0.6, {font:FONT.hel, color:'rgba(38,38,40,.85)', weight:700});
   }), 0.5, 0, {transparent:true});
-  decal(f, u, v, 7.4, 4.2, FACE.pushTxt, 1.65);
+  decal(f, u, v, w, h, FACE[key], 1.45);
 }
 
 /* ---------- 接頭 ---------- */
-/* Neutrik D 型 XLR 母座（含 PUSH） */
+/* Neutrik XLR 母座：series 'A' 黑色圓框（⌀22.1）；預設 D 系列鎳殼（背裝，外框在面板後看不到） */
 function xlrF(f, u, v, o){
-  const opt = o || {};
-  ring(f, u, v, 10.2, 12.3, 1.4, opt.metal ? M.nickel() : M.plastic());
-  disc(f, u, v, 10.3, faceMat('xlrF', 10.3, x => drawXlrF(x, 10.3)), -0.6);
-  pushTab(f, u, v - 13.6, opt.metalTab);
-  if (opt.screws !== false){ screw(f.g, f.X(u - 9.8), f.Y(v - 12.2), 0, 1.6, opt.screwKind); screw(f.g, f.X(u + 9.8), f.Y(v + 12.2), 0, 1.6, opt.screwKind); }
+  const opt = o || {}, A = opt.series === 'A';
+  if (A) ring(f, u, v, 7.9, 11.05, 1.3, M.plastic());
+  else ring(f, u, v, 7.9, 10.8, 1.2, opt.metal ? M.nickel() : M.plastic());
+  disc(f, u, v, 7.9, faceMat('xlrF', 7.9, x => drawXlrF(x, 7.9)), 0.06);   // 面板是實心盒，絕緣面放在表面、外圈之內
+  if (A && opt.metalTab){
+    /* r06②：片寬 8.6、高 5.4、中心在座上方 14.4；片下一條銀色彈片貼著外圈頂部（約 ±32°） */
+    pushTab(f, u, v - 14.4, true, 8.6, 5.4, true);
+    const sg = geoKey('pushStrap', () => {
+      const s = new T3.Shape(), a0 = Math.PI/2 - 0.56, a1 = Math.PI/2 + 0.56;
+      s.absarc(0, 0, 11.5, a0, a1, false); s.absarc(0, 0, 10.5, a1, a0, true);
+      return new T3.ExtrudeGeometry(s, {depth:1.6, bevelEnabled:false, curveSegments:16});
+    });
+    const st = mesh(sg, M.nickel()); st.position.set(f.X(u), f.Y(v), 0); f.g.add(st);
+    rbox(f.g, f.X(u), f.Y(v - 11.55), 0, 5.2, 0.9, 1.0, 0.3, 0.1, M.nickel());   // 片與彈片之間的頸部
+  }
+  else pushTab(f, u, v - (A ? 14.0 : 13.6), opt.metalTab, 9.8, A ? 5.6 : 7.2);
+  nxScrews(f, u, v, A ? 'A' : 'D', opt);
 }
-/* XLR 公座：金屬殼＋三根針 */
+/* Neutrik XLR 公座：殼內徑 ⌀14①；絕緣座退縮 4.2，三根 ⌀1.6 針（針徑④） */
 function xlrM(f, u, v, o){
-  const opt = o || {};
-  ring(f, u, v, 9.6, 12.3, 1.2, opt.shell === 'black' ? M.plastic() : M.nickel());
-  ring(f, u, v, 8.6, 9.6, 0.4, M.nickel());
-  disc(f, u, v, 9.7, faceMat('xlrM', 9.7, x => drawXlrM(x, 9.7)), -2.4);
-  const pm = opt.pins === 'silver' ? M.nickel() : M.gold();
-  for (const [px, py] of [[-4.45, -2.1], [4.45, -2.1], [0, 4.3]]) cylZ(f.g, f.X(u + px), f.Y(v + py), -2.4, 0.8, 3.4, pm, 12);
-  if (opt.screws !== false){ screw(f.g, f.X(u - 9.8), f.Y(v - 12.2), 0, 1.6, opt.screwKind); screw(f.g, f.X(u + 9.8), f.Y(v + 12.2), 0, 1.6, opt.screwKind); }
+  const opt = o || {}, A = opt.series === 'A', blk = A || opt.shell === 'black';
+  if (blk){ ring(f, u, v, 8.4, 11.05, 1.3, M.plastic()); ring(f, u, v, 7.0, 8.4, 0.3, mat('xlrMlip', '#101112', 0.6, 0.1)); }
+  if (A) rbox(f.g, f.X(u), f.Y(v - 7.7), 0.2, 4.6, 1.0, 1.1, 0.4, 0.15, M.nickel());   // 12 點鐘的亮銀鎖扣彈片（DN4816 前後板實機 r05、r06②）
+  else ring(f, u, v, 7.0, 10.4, 1.2, M.nickel());
+
+  disc(f, u, v, 7.0, faceMat('xlrM', 7.0, x => drawXlrM(x, 7.0)), 0.06);
+  const pm = opt.pins === 'silver' ? M.nickel() : M.gold(), P = NX.pin;
+  for (const [px, py] of [[-P.dx, 0], [P.dx, 0], [0, P.dy3]]) cylZ(f.g, f.X(u + px), f.Y(v + py), 0.06, 0.8, 1.1, pm, 12);   // 實物退縮 4 mm，這裡壓在外圈高度內
+  nxScrews(f, u, v, A ? 'A' : 'D', opt);
 }
-/* Neutrik combo（XLR＋6.3 mm） */
+/* Neutrik combo：series 'A' 為 DN4816-I 實機（外圈 ⌀22.3、PUSH 在中心上 14.5、螺絲 20×20）；預設 NCJ6FI-S（20×23） */
 function combo(f, u, v, o){
-  const opt = o || {};
-  ring(f, u, v, 11.2, 13.0, 1.5, M.plastic());
-  disc(f, u, v, 11.3, faceMat('combo', 11.3, x => drawCombo(x, 11.3), 0.45), -0.7);
-  pushTab(f, u, v - 14.1, opt.metalTab !== false);
-  if (opt.screws !== false){ screw(f.g, f.X(u - 10.3), f.Y(v - 12.6), 0, 1.6, opt.screwKind); screw(f.g, f.X(u + 10.3), f.Y(v + 12.6), 0, 1.6, opt.screwKind); }
+  const opt = o || {}, A = opt.series === 'A';
+  ring(f, u, v, 8.1, A ? 11.15 : 11.9, 1.4, M.plastic());
+  disc(f, u, v, 8.1, faceMat('combo', 8.1, x => drawCombo(x, 8.1), 0.45), 0.06);
+  pushTab(f, u, v - (A ? 14.5 : 14.1), opt.metalTab !== false, 9.8, A ? 5.4 : 6.0);
+  if (A) rbox(f.g, f.X(u), f.Y(v - 10.7), 0.6, 9.4, 1.2, 1.0, 0.5, 0.2, M.nickel());   // 片下彈片橫跨外圈頂
+  nxScrews(f, u, v, A ? 'CA' : 'I', opt);
 }
 /* etherCON */
 function ethercon(f, u, v, o){
@@ -727,7 +818,14 @@ function rj45(f, u, v, o){
     x.fillStyle = '#c59a3a'; for (let i = 0; i < 8; i++) x.fillRect(3.8 + i*1.15, 3.4, 0.45, 2.6);
     x.fillStyle = '#111'; x.fillRect(5.6, 11.2, 4.8, 1.6);
   }), 0.6, 0);
-  decal(f, u, v, 14.6, 12.6, FACE.rj, 0.75);
+  /* dark：開口內只見黑色梳狀隔片、看不到金針（DN4816 背板 r06、r07②） */
+  if (opt.dark && !FACE.rjDark) FACE.rjDark = texMat(canvasTex(16, 14, 40, x => {
+    x.fillStyle = '#0b0c0d'; x.fillRect(0, 0, 16, 14);
+    rrect(x, 8, 7.6, 12.2, 10.4, 0.4, '#040404');
+    x.fillStyle = '#16171a'; for (let i = 0; i < 9; i++) x.fillRect(3.2 + i*1.15, 3.0, 0.55, 6.2);
+    x.fillStyle = '#111'; x.fillRect(5.6, 11.2, 4.8, 1.6);
+  }), 0.6, 0);
+  decal(f, u, v, 14.6, 12.6, opt.dark ? FACE.rjDark : FACE.rj, 0.75);
   if (opt.leds){
     led(f, u - 5.6, v - 5.4, '#38d26b', opt.ledsOn, 0.9, 'sq');
     led(f, u + 5.6, v - 5.4, '#f2b632', opt.ledsOn, 0.9, 'sq');
@@ -746,11 +844,15 @@ function rj11(f, u, v){
 function usbB(f, u, v){
   rbox(f.g, f.X(u), f.Y(v), -0.2, 12.4, 11.4, 0.9, 1.2, 0.15, M.nickel());
   if (!FACE.usbB) FACE.usbB = texMat(canvasTex(12, 11, 40, x => {
-    x.fillStyle = '#060606'; x.beginPath(); x.moveTo(2, 9.6); x.lineTo(2, 3.6); x.lineTo(3.6, 1.6); x.lineTo(8.4, 1.6); x.lineTo(10, 3.6); x.lineTo(10, 9.6); x.closePath(); x.fill();
-    x.fillStyle = '#e8e8e6'; x.fillRect(4, 4.2, 4, 3.6);
-    x.fillStyle = '#c59a3a'; x.fillRect(4.6, 4.2, 0.7, 1.1); x.fillRect(6.7, 4.2, 0.7, 1.1); x.fillRect(4.6, 6.7, 0.7, 1.1); x.fillRect(6.7, 6.7, 0.7, 1.1);
-  }), 0.5, 0.2);
-  decal(f, u, v, 11, 10, FACE.usbB, 0.75);
+    /* 實機（r07②）：亮銀方殼，開口上方兩角斜切，殼內與舌片都是黑色 */
+    const g = x.createLinearGradient(0, 0, 0, 11); g.addColorStop(0, '#d9dcdf'); g.addColorStop(1, '#9fa4a9');
+    x.fillStyle = g; x.fillRect(0, 0, 12, 11);
+    x.strokeStyle = 'rgba(70,74,78,.8)'; x.lineWidth = 0.25; x.strokeRect(0.4, 0.4, 11.2, 10.2);
+    x.fillStyle = '#070708'; x.beginPath(); x.moveTo(1.6, 9.8); x.lineTo(1.6, 3.4); x.lineTo(3.4, 1.4); x.lineTo(8.6, 1.4); x.lineTo(10.4, 3.4); x.lineTo(10.4, 9.8); x.closePath(); x.fill();
+    x.fillStyle = '#232427'; x.fillRect(3.9, 3.8, 4.2, 4.2);
+    x.fillStyle = '#4a4d52'; x.fillRect(4.4, 3.8, 0.6, 0.9); x.fillRect(7.0, 3.8, 0.6, 0.9); x.fillRect(4.4, 7.1, 0.6, 0.9); x.fillRect(7.0, 7.1, 0.6, 0.9);
+  }), 0.4, 0.6);
+  decal(f, u, v, 12, 11, FACE.usbB, 0.75);
 }
 function usbA(f, u, v){
   rbox(f.g, f.X(u), f.Y(v), -0.2, 15.6, 7.6, 0.9, 0.6, 0.15, M.nickel());
@@ -974,11 +1076,15 @@ function iconSC(x, cx, cy, s, col){
   x.beginPath(); x.ellipse(cx + s*0.05, cy + s*0.22, s*0.22, s*0.22, 0, -Math.PI*0.9, Math.PI*0.9); x.stroke();
   x.restore();
 }
+/* Midas 的 SC 字標：左端小圓點起一道波浪線從 SC 下方穿過、右端箭頭（Sweetwater 背板照 r06②） */
 function iconSCtag(x, cx, cy, s, col){
-  x.save(); x.strokeStyle = col || '#eee'; x.lineWidth = s*0.08;
-  x.beginPath(); x.moveTo(cx - s*0.75, cy); x.lineTo(cx - s*0.42, cy); x.moveTo(cx + s*0.42, cy); x.lineTo(cx + s*0.75, cy); x.stroke();
-  txt(x, 'SC', cx, cy + s*0.04, s*0.62, {font:FONT.din, color:col || '#eee', weight:700});
-  circ(x, cx - s*0.45, cy, s*0.07, col || '#eee'); circ(x, cx + s*0.45, cy, s*0.07, col || '#eee');
+  const c = col || '#eee';
+  x.save(); x.strokeStyle = c; x.fillStyle = c; x.lineWidth = s*0.075; x.lineCap = 'round';
+  txt(x, 'SC', cx + s*0.04, cy - s*0.06, s*0.6, {font:FONT.din, color:c, weight:700});
+  x.beginPath(); x.moveTo(cx - s*0.46, cy + s*0.12);
+  x.bezierCurveTo(cx - s*0.2, cy + s*0.5, cx + s*0.05, cy + s*0.05, cx + s*0.42, cy + s*0.2); x.stroke();
+  x.beginPath(); x.moveTo(cx + s*0.56, cy + s*0.24); x.lineTo(cx + s*0.38, cy + s*0.1); x.lineTo(cx + s*0.38, cy + s*0.32); x.closePath(); x.fill();
+  circ(x, cx - s*0.5, cy + s*0.1, s*0.08, null, c, s*0.05);
   x.restore();
 }
 function iconPower(x, cx, cy, s, col){
@@ -991,7 +1097,50 @@ function iconDCpol(x, cx, cy, s, col){
   x.save(); x.strokeStyle = col || '#eee'; x.fillStyle = col || '#eee'; x.lineWidth = s*0.08;
   circ(x, cx, cy, s*0.22, null, col || '#eee', s*0.08); circ(x, cx, cy, s*0.07, col || '#eee');
   x.beginPath(); x.moveTo(cx - s*0.22, cy); x.lineTo(cx - s*0.55, cy); x.moveTo(cx + s*0.22, cy); x.lineTo(cx + s*0.55, cy); x.stroke();
-  txt(x, '−', cx - s*0.72, cy, s*0.4, {font:FONT.hel, color:col}); txt(x, '+', cx + s*0.72, cy, s*0.4, {font:FONT.hel, color:col});
+  /* 兩端各一個菱形框，框內是 − 與 +（DN4816 背板 r07②） */
+  const d = s*0.17;
+  for (const sg of [-1, 1]){
+    const ex = cx + sg * (s*0.55 + d);
+    x.beginPath(); x.moveTo(ex - d, cy); x.lineTo(ex, cy - d); x.lineTo(ex + d, cy); x.lineTo(ex, cy + d); x.closePath(); x.stroke();
+    x.beginPath(); x.moveTo(ex - d*0.5, cy); x.lineTo(ex + d*0.5, cy); if (sg > 0){ x.moveTo(ex, cy - d*0.5); x.lineTo(ex, cy + d*0.5); } x.stroke();
+  }
+  x.restore();
+}
+/* 型號字：DN4816 實機是寬扁、細筆畫的圓角方形字（r05、r07②），系統字型沒有對應的，改用筆畫畫出。
+   (cx, cy) 是字列中心，h 字高，wTot 總寬 */
+function drawModelName(x, str, cx, cy, h, wTot, col){
+  const G = {
+    D:[1, [['M',0,0],['L',.6,0],['Q',1,0,1,.4],['L',1,.6],['Q',1,1,.6,1],['L',0,1],['Z']]],
+    N:[1, [['M',0,1],['L',0,0],['L',1,1],['L',1,0]]],
+    '4':[1, [['M',.78,1],['L',.78,0],['L',0,.66],['L',1,.66]]],
+    '8':[1, [['M',.3,0],['L',.7,0],['Q',.92,0,.92,.24],['Q',.92,.48,.7,.48],['L',.3,.48],['Q',.08,.48,.08,.24],['Q',.08,0,.3,0],['Z'],
+             ['M',.3,.48],['L',.7,.48],['Q',1,.48,1,.74],['Q',1,1,.7,1],['L',.3,1],['Q',0,1,0,.74],['Q',0,.48,.3,.48],['Z']]],
+    '1':[.55, [['M',.05,.2],['L',.45,0],['L',.45,1]]],
+    '6':[1, [['M',.95,0],['L',.32,0],['Q',0,0,0,.32],['L',0,.7],['Q',0,1,.3,1],['L',.7,1],['Q',1,1,1,.74],['Q',1,.48,.7,.48],['L',0,.48]]],
+    '-':[.75, [['M',0,.52],['L',.75,.52]]],
+    O:[1, [['M',.35,0],['L',.65,0],['Q',1,0,1,.35],['L',1,.65],['Q',1,1,.65,1],['L',.35,1],['Q',0,1,0,.65],['L',0,.35],['Q',0,0,.35,0],['Z']]],
+    I:[.12, [['M',.06,0],['L',.06,1]]],
+  };
+  const gap = .42, chars = [...str];
+  let tot = 0; chars.forEach((c, i) => { tot += (G[c] ? G[c][0] : .8) + (i < chars.length - 1 ? gap : 0); });
+  const sx = wTot / tot, lw = h * 0.17, hh = h - lw, y0 = cy - hh / 2;
+  x.save(); x.strokeStyle = col; x.lineWidth = lw; x.lineJoin = 'round'; x.lineCap = 'butt';
+  let ox = cx - wTot / 2 + lw / 2;
+  const span = wTot - lw;
+  const kx = span / wTot;
+  for (const c of chars){
+    const gl = G[c]; if (!gl){ ox += .8 * sx; continue; }
+    const gw = gl[0] * sx * kx, P = (u, v) => [ox + u * gw, y0 + v * hh];
+    x.beginPath();
+    for (const op of gl[1]){
+      if (op[0] === 'M') x.moveTo(...P(op[1], op[2]));
+      else if (op[0] === 'L') x.lineTo(...P(op[1], op[2]));
+      else if (op[0] === 'Q'){ const [a, b] = P(op[1], op[2]), [e, f] = P(op[3], op[4]); x.quadraticCurveTo(a, b, e, f); }
+      else x.closePath();
+    }
+    x.stroke();
+    ox += (gl[0] + gap) * sx * kx;
+  }
   x.restore();
 }
 
@@ -1008,7 +1157,7 @@ function chassis(o){
   const edge = o.bodyMat || M.chassis();
   const side = (right) => o.side ? texMat(canvasTex(o.d, o.bh, 4, (x) => o.side(x, right)), 0.65, 0.3) : edge;
   const mats = [side(true), side(false),
-    o.top ? texMat(canvasTex(o.bw, o.d, 3, o.top), 0.6, 0.3) : edge, edge, edge,
+    o.top ? texMat(canvasTex(o.bw, o.d, 3, o.top), 0.6, 0.3) : edge, o.bottom ? texMat(canvasTex(o.bw, o.d, 3, o.bottom), 0.6, 0.3) : edge, edge,
     o.rear ? texMat(canvasTex(o.bw, o.bh, o.rearPpm || 7, o.rear), 0.55, 0.25) : edge];
   const body = mesh(new T3.BoxGeometry(o.bw, o.bh, o.d), mats);
   body.position.set(0, yb + o.bh/2, -o.d/2); g.add(body);
@@ -1315,84 +1464,132 @@ const H1 = U - 0.8;          // 1U 面板實高 43.65
 const EAR_U = 8.75;
 const EAR_V = [6.35, 37.3];   // 1U 鎖耳兩孔（EIA 上下孔）
 
-/* ---------- Midas DN4816-I／-O ---------- */
+/* ---------- Midas DN4816-I／-O ----------
+   前後板座標：Sweetwater 原圖（-O 前板 16928 px、-I 前板 17705 px、-I 背板 14769 px）量得②，
+   見 research/Neutrik-與-DN4816-面板量測.md。-O 背板沿用 -I 座標（④）。 */
 function buildDN4816(kind){
-  const isIn = kind === 'I', W = 482.6, BW = 430, BH = 43, D = 169;
-  const cu = i => 57 + i * 24.5, cv = isIn ? 21.4 : 19.8;
+  const isIn = kind === 'I', W = 482.6, BW = 430, BH = 43, D = 135, EARW = 29;   // 機身深 135：側視照約 135、機底照約 129③；規格 169 推定含握把與背板接頭
+  const cu = i => 241.3 + (i - 7.5) * 24.51, cv = isIn ? 24.1 : 23.3;
+  const WT = '#eceeee';
+  const T = (x, s, u, v, cap, o) => txt(x, s, u, v, cap / 0.72, Object.assign({font:FONT.hel, weight:700, color:WT}, o || {}));
   const front = (x) => {
-    x.fillStyle = '#121314'; x.fillRect(0, 0, W, H1); grain(x, W, H1, 0.8, 21);
-    /* 黑面板內框（照片：銀耳之間略內凹的一塊）*/
-    rrect(x, 241.3, H1/2, 433, H1 - 2, 1.2, '#0f1011', 'rgba(255,255,255,.08)', 0.4);
-    txt(x, 'MIDAS', 42, 7.4, 4.2, {font:FONT.fut, color:'#eceeee', weight:700, sx:1.25, ls:0.6});
-    iconSCtag(x, 36, 29.5, 4.2, '#e6e8e8');
-    txt(x, isIn ? 'DN4816-I' : 'DN4816-O', 440, 7.4, 2.7, {font:FONT.din, color:'#e6e8e8'});
-    iconPower(x, 436, 29.3, 3.4, '#e6e8e8');
+    x.fillStyle = '#111213'; x.fillRect(0, 0, W, H1); grain(x, W, H1, 0.22, 21);
+    /* 黑面板退在銀框後：兩端靠鎖耳處畫一道內凹陰影 */
+    for (const [u0, s] of [[EARW, 1], [W - EARW, -1]]){
+      const g = x.createLinearGradient(u0, 0, u0 + s * 10, 0); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g; x.fillRect(Math.min(u0, u0 + s * 10), 0, 10, H1);
+    }
+    drawMidas(x, isIn ? 32.8 : 34.0, isIn ? 6.0 : 5.7, 18.4, 3.3, WT);
+    iconSCtag(x, isIn ? 41.4 : 42.3, isIn ? 28.6 : 28.0, 4.5, WT);
+    drawModelName(x, isIn ? 'DN4816-I' : 'DN4816-O', 439.0, 6.95, 2.5, isIn ? 19.0 : 20.2, WT);   // 寬扁方形字（r05②）
+    iconPower(x, 441.8, 28.0, 3.9, WT);
     for (let i = 0; i < 16; i++){
-      holeShadow(x, cu(i), cv, 12.5);
-      txt(x, (isIn ? 'IN ' : 'OUT ') + (i + 1), cu(i), 39.6, 1.8, {font:FONT.din, color:'#eceeee'});
+      holeShadow(x, cu(i), cv, 11.6);
+      T(x, (isIn ? 'IN ' : 'OUT ') + (i + 1), cu(i), isIn ? 38.1 : 37.4, 2.26);
     }
   };
   const rear = (x) => {
-    x.fillStyle = '#17181a'; x.fillRect(0, 0, BW, BH); grain(x, BW, BH, 0.6, 22);
-    const t = (s, u, v, sz, o) => txt(x, s, u, v, sz || 1.7, Object.assign({font:FONT.din, color:'#eceeee'}, o || {}));
-    x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 0.3;
-    for (const u of [172, 199, 270]){ x.beginPath(); x.moveTo(u, 4); x.lineTo(u, 40); x.stroke(); }
-    t('DC INPUT', 49, 8.6); iconDCpol(x, 49, 12, 3.2, '#eceeee'); t('12V ⎓ 2.5A', 49, 39.4, 1.3);
-    txt(x, 'MIDAS', 113, 19, 6, {font:FONT.fut, color:'#eceeee', weight:700, sx:1.25, ls:0.8});
-    t(isIn ? 'DN4816-I' : 'DN4816-O', 113, 27, 2);
-    t('USB', 185, 4.5); iconUsb(x, 185, 18.5, 5.2, '#eceeee');
-    t('ULTRANET', 234, 4.5);
-    if (isIn){ t('StageCONNECT 16 CH', 218, 19.6, 1.2); t('ANALOGUE IN 1–16', 251, 19.6, 1.2); t('OUTPUT 1', 218, 39.6, 1.3); t('OUTPUT 2', 251, 39.6, 1.3); }
-    else { t('ULTRANET 16 CH', 234, 19.6, 1.2); t('INPUT', 234, 39.6, 1.3); }
-    t('StageCONNECT', 313, 4.5); iconSCtag(x, 313, 10, 3.4, '#eceeee');
-    t('12V ⎓ 1.5A DC OUT', 339, 13.6, 1.15);
-    t('SLAVE', 288, 39.8, 1.4); t('MASTER', 339, 39.8, 1.4);
-    holeShadow(x, 288, 28, 11); holeShadow(x, 339, 28, 11);
+    x.fillStyle = '#17181a'; x.fillRect(0, 0, BW, BH); grain(x, BW, BH, 0.5, 22);
+    const t = (s, u, v, cap, o) => T(x, s, u, v, cap, o);
+    x.strokeStyle = 'rgba(236,238,238,.85)'; x.lineWidth = 0.3;
+    for (const u of [153.8, 181.0, 249.2]){ x.beginPath(); x.moveTo(u, 4.0); x.lineTo(u, 40.3); x.stroke(); }
+    t('DC INPUT', 31.3, 14.9, 2.2); iconDCpol(x, 31.3, 18.7, 5.6, WT); t('12V ⎓ 2.5A', 31.3, 38.8, 1.6);
+    drawMidas(x, 78.6, 15.4, 35.2, 6.5, WT);
+    drawModelName(x, isIn ? 'DN4816-I' : 'DN4816-O', 96.2, 28.0, 2.4, isIn ? 20.9 : 22.2, WT);    // 寬扁方形字（r07②）
+    t('USB', 167.6, 5.0, 2.0); iconUsb(x, 167.3, 21.2, 5.2, WT);
+    t('ULTRANET', 215.0, 5.0, 2.0);
+    if (isIn){ t('StageCONNECT 16 CH', 199.2, 21.2, 1.7); t('ANALOGUE IN 1–16', 230.8, 21.0, 1.7); t('OUTPUT 1', 199.2, 39.3, 2.2); t('OUTPUT 2', 230.8, 39.3, 2.2); }
+    else { t('ULTRANET 16 CH', 199.2, 21.2, 1.7); t('StageCONNECT 16 CH', 230.8, 21.2, 1.7); t('INPUT', 199.2, 39.3, 2.2); t('OUTPUT', 230.8, 39.3, 2.2); }
+    t('StageCONNECT', 294.2, 5.0, 2.0); iconSCtag(x, 293.9, 12.8, 4.0, WT);
+    t('12V ⎓ 1.5A DC OUT', 319.3, 8.8, 1.6);
+    t('SLAVE', 268.6, 39.1, 2.2); t('MASTER', 319.0, 39.1, 2.2);
+    holeShadow(x, 269.0, 22.8, 11.4); holeShadow(x, 319.3, 22.8, 11.4);
+    const sync = (u, c = 2.0) => { t('StageCONNECT', u, 5.0, 2.0); t('SYNCHRONISATION', u, 8.5, 2.0); iconSCtag(x, u, 12.8, 4.0, WT); t('SLAVE –', u - 6.1, 30.3, c, {align:'right'}); t('– MASTER', u + 6.1, 30.3, c, {align:'left'}); };
+    x.strokeStyle = WT; x.lineWidth = 0.3;
     if (isIn){
-      x.strokeStyle = '#eceeee'; x.lineWidth = 0.3;
-      x.beginPath(); x.moveTo(378, 26); x.lineTo(378, 23.6); x.lineTo(392, 23.6); x.lineTo(392, 26); x.stroke();
-      t('SLAVE', 385, 23.6, 1.3); t('0x16 –', 373.5, 28, 1.2, {align:'right'}); t('– 16x0', 396.5, 28, 1.2, {align:'left'}); t('16x16', 385, 32.8, 1.2);
-      t('StageCONNECT', 421, 19.2, 1.25); t('SYNCHRONISATION', 421, 21.4, 1.25); iconSCtag(x, 421, 24.4, 2.8, '#eceeee');
-      t('SLAVE –', 414, 28, 1.2, {align:'right'}); t('– MASTER', 428, 28, 1.2, {align:'left'});
+      x.beginPath(); x.moveTo(350.1, 25.4); x.lineTo(350.1, 22.6); x.lineTo(355.4, 22.6); x.moveTo(365.2, 22.6); x.lineTo(370.6, 22.6); x.lineTo(370.6, 25.4);
+      x.moveTo(360.3, 33.1); x.lineTo(360.3, 34.9); x.stroke();
+      t('SLAVE', 360.3, 22.6, 2.0); t('0x16 –', 355.0, 30.3, 2.0, {align:'right'}); t('– 16x0', 365.6, 30.3, 2.0, {align:'left'}); t('16x16', 360.3, 36.9, 2.0);
+      sync(401.7);
     } else {
-      t('StageCONNECT', 385, 19.2, 1.25); t('SYNCHRONISATION', 385, 21.4, 1.25);
-      t('SLAVE –', 378, 28, 1.2, {align:'right'}); t('– MASTER', 392, 28, 1.2, {align:'left'}); t('ULTRANET', 385, 32.8, 1.15);
-      t('OUTPUT MODE', 421, 21.4, 1.25);
-      t('INDIVIDUAL –', 414, 28, 1.1, {align:'right'}); t('– SHARED', 428, 28, 1.1, {align:'left'});
+      sync(360.3, 1.6); t('ULTRANET', 360.3, 36.9, 1.9); x.beginPath(); x.moveTo(360.3, 33.1); x.lineTo(360.3, 34.9); x.stroke();   // -O 背板照：同步撥桿在 360、OUTPUT MODE 在 401.7
+      t('INDIVIDUAL –', 395.6, 30.3, 1.5, {align:'right'}); t('– SHARED', 407.8, 30.3, 1.6, {align:'left'}); t('OUTPUT MODE', 401.7, 36.9, 1.9);
     }
   };
   const side = (x, right) => {
     x.fillStyle = '#17181a'; x.fillRect(0, 0, D, BH); grain(x, D, BH, 0.5, right ? 31 : 32);
-    /* 側板：靠前端 3 排 × 4 組長圓角槽（Sweetwater 側視照）② */
-    const f0 = right ? 18 : D - 18 - 4*15;
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) rrect(x, f0 + 7 + c*15, 10 + r*7.5, 12, 3, 1.5, '#050506');
+    /* 側板：上半部 3 排 × 4 欄長圓角槽，前端約 21 mm 實心、排到距機背約 15 mm（Thomann 斜俯照 r10 右圖量比例③；
+       12-05 前誤判成擠在前半段，Gemini 盲核指出）。欄距 26、槽長 20.5；排距 5.1、槽高 2.9（Sweetwater 側斜照 r04③） */
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++){
+      const fromFront = 31.25 + c*26;
+      rrect(x, right ? fromFront : D - fromFront, 6.2 + r*5.1, 20.5, 2.9, 1.45, '#050506');
+    }
     circ(x, right ? 6 : D - 6, BH/2, 1.6, '#2c2e31');
   };
-  const top = (x) => { x.fillStyle = '#18191b'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 33); for (const u of [6, 215, 424]) circ(x, u, 4, 1.4, '#3a3c3f'); };
-  const Dv = chassis({w:W, h:H1, t:2.4, bw:BW, bh:BH, d:D, front, rear, side, top, ppm:7, rearPpm:8, panelMetal:0.2, panelRough:0.7});
+  /* 機底：中央銘牌約 103×65、四角方形墊（Thomann 機底照②，尺寸比例換算③） */
+  const bottom = (x) => { x.fillStyle = '#18191b'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 34);
+    for (const u of [32, BW - 32]) for (const v of [24, D - 26]) rrect(x, u, v, 15, 15, 2, '#0d0e0f', '#2a2c2e', 0.4);
+    rrect(x, BW/2, D*0.47, 103, 65, 2, '#232527', '#3a3c3f', 0.4); txtFit(x, 'MIDAS', BW/2, D*0.47 + 20, 4, 20, {color:'#cfd1d3'});
+    x.fillStyle = '#e8e9ea'; x.fillRect(BW/2 - 12, D*0.47 - 30, 24, 5); };
+  const top = (x) => { x.fillStyle = '#18191b'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 33);
+    /* 頂蓋四角各一顆黑色沉頭螺絲（Thomann 斜俯照 r10②） */
+    for (const u of [7, BW - 7]) for (const v of [6, D - 6]){ circ(x, u, v, 2.0, '#0e0f10'); circ(x, u, v, 2.0, null, '#34363a', 0.35); circ(x, u, v, 0.7, '#050505'); } };
+  const Dv = chassis({w:W, h:H1, t:2.4, bw:BW, bh:BH, d:D, front, rear, side, top, bottom, ppm:16, rearPpm:18, panelMetal:0.2, panelRough:0.7});
   const f = Dv.front, r = Dv.rear;
-  /* 銀色鑄造鎖耳（前面板兩端的耳罩），每側 2 孔 */
-  const silver = mat('castSilver', '#b9bdc1', 0.42, 0.85);
+  /* 銀色鑄造前框（Sweetwater 側視 12500 px 正側照量測③，斜視與 Thomann 機底照佐證②）：黑面板面＝法蘭背面＝機架安裝面；
+     法蘭厚 8 mm，上下孔位在側開凹槽裡；中段握把與靠面板的內欄凸到面板前約 24.7／23.7 mm；上下銀條深 8 mm。
+     Thomann 機底照（800 px、帶透視）量得握把約 30 mm，判為偏大，未採用。整台子物件往後移 2.4 mm，安裝面維持在原本的 z −2.4 */
+  const silver = mat('castSilver', '#c3c6c9', 0.38, 0.85);
+  const ZR = 0, FL = 8, GRIP = 24.7, INNER = 24.7, OUTW = 18.5;   // 握把與內欄同面（斜視照：連續面）
   for (const s of [-1, 1]){
-    const cx = s < 0 ? 12 : W - 12;
-    const ear = rbox(f.g, f.X(cx), f.Y(H1/2), -2.4, 24, H1, 6.4, 2.4, 1.2, silver,
-      EAR_V.map(v => rrHole(s < 0 ? EAR_U - cx : (W - EAR_U) - cx, H1/2 - v, 6.6, 6.6, 3.3)));
-    /* 階梯缺口：耳朵內側上下各一道 */
-    for (const v of [1.2, H1 - 1.2]) box(f.g, f.X(s < 0 ? 22 : W - 24), f.Y(v) - 1.2, 3.6, 2, 2.4, 0.6, mat('castShade', '#7d8186', 0.5, 0.7));
+    const cx = s < 0 ? EARW/2 : W - EARW/2, hu = s < 0 ? EAR_U : W - EAR_U;
+    const ox = s < 0 ? OUTW/2 : W - OUTW/2, ix = s < 0 ? (OUTW + EARW)/2 : W - (OUTW + EARW)/2;
+    rbox(f.g, f.X(cx), f.Y(H1/2), ZR, EARW, H1, FL, 1.6, 0.8, silver, EAR_V.map(v => rrHole(hu - cx, H1/2 - v, 10.2, 7.2, 3.6)));
+    rbox(f.g, f.X(ox), f.Y(21.4), ZR + FL - 0.5, OUTW, 16.8, GRIP - FL + 0.5, 3.2, 1.8, silver);
+    /* 內欄是握把：上下兩段實心，中段只剩前面一根 6 mm 厚的握把樑，樑後到法蘭是朝面板側開口的指槽，高約 15 mm
+       （Sweetwater 斜視照 r05 看右耳內側、Thomann r10 左圖看左耳內側②；12-05 前做成整塊實心，Gemini 盲核指出） */
+    const IW = EARW - OUTW, CY = 21.4, CH = 15, BAR = 6, BD = INNER - BAR - FL + 1.0;
+    rbox(f.g, f.X(ix), f.Y(H1/2), INNER - BAR, IW, H1, BAR, 2.4, 1.4, silver);   // 前面連續的握把面
+    /* 12-05 第四輪照 r05②③：指槽在靠法蘭處開口高約 31 mm（上下只剩約 6 mm 實心），往前以 S 形曲面收窄，
+       到握把樑後方約 12 mm。做法：側面輪廓（z 對 y）擠出成上下兩塊，外側留 1.5 mm 薄壁 */
+    const z0 = ZR + FL - 0.5, z1 = INNER - BAR, zm = z0 + 0.6 * (z1 - z0), L = zm - z0, WALL = 1.5;
+    const yc = f.Y(CY), yT = f.Y(0), yB = f.Y(H1), dir = Math.sign(yT - yB), MOUTH = 15.5, NECK = 6;
+    const piece = (sg) => {   // sg = +1 上塊、−1 下塊
+      const sh = new T3.Shape(), edge = sg > 0 ? yT : yB, a = yc + sg * dir * MOUTH, b = yc + sg * dir * NECK;
+      sh.moveTo(z0, edge); sh.lineTo(z1, edge); sh.lineTo(z1, b); sh.lineTo(zm, b);
+      sh.bezierCurveTo(zm - 0.5 * L, b, z0 + 0.5 * L, a, z0, a); sh.closePath();
+      return sh;
+    };
+    const uA = s < 0 ? OUTW + WALL : W - EARW, uB = s < 0 ? EARW : W - OUTW - WALL;
+    const xA = f.X(uA), xB = f.X(uB), dep = Math.abs(xA - xB);
+    for (const sg of [1, -1]){
+      const g = new T3.ExtrudeGeometry(piece(sg), {depth:dep - 0.6, bevelEnabled:true, bevelThickness:0.3, bevelSize:0.3, bevelSegments:2, curveSegments:12});
+      g.translate(0, 0, 0.3); g.rotateY(-Math.PI / 2);
+      const me = mesh(g, silver); me.position.set(Math.max(xA, xB), 0, 0); f.g.add(me);
+    }
+    rbox(f.g, f.X(s < 0 ? OUTW + WALL/2 : W - OUTW - WALL/2), f.Y(H1/2), z0, WALL, H1, z1 - z0, 0.5, 0.2, silver);   // 外側薄壁
   }
-  for (const u of [EAR_U, W - EAR_U]) for (const v of EAR_V) rackScrew(f, u, v, 4);
-  for (let i = 0; i < 16; i++) isIn ? combo(f, cu(i), cv, {metalTab:true}) : xlrM(f, cu(i), cv, {shell:'black'});
-  led(f, 48.4, 29.5, '#ff3b30', true, 1.3);
-  led(f, 445.6, 29.3, '#3b6cff', true, 1.3);
-  /* 背板零件（接頭中心距上緣 28） */
-  dcJack(r, 49, 25, {locking:true});
-  usbB(r, 185, 28);
-  if (isIn){ rj45(r, 218, 28, {leds:true, ledsOn:true}); rj45(r, 251, 28, {leds:true, ledsOn:false}); }
-  else rj45(r, 234, 28, {leds:true, ledsOn:true});
-  xlrF(r, 288, 28, {metalTab:true});
-  xlrM(r, 339, 28);
-  slideSw(r, 385, 28, isIn ? 0 : -1);
-  slideSw(r, 421, 28, isIn ? 1 : -1);
+  /* 上下銀條（2.8／3.0 mm 高），前緣與法蘭同高，包住退在框內的黑面板 */
+  box(f.g, f.X(EARW - 1), f.Y(2.8), 0, W - 2*EARW + 2, 2.8, ZR + FL, silver);
+  box(f.g, f.X(EARW - 1), f.Y(H1), 0, W - 2*EARW + 2, 3.0, ZR + FL, silver);
+  for (const u of [EAR_U, W - EAR_U]) for (const v of EAR_V) rackScrew(f, u, v, ZR + FL);
+  for (let i = 0; i < 16; i++) isIn ? combo(f, cu(i), cv, {series:'A', screwKind:'torx'}) : xlrM(f, cu(i), cv, {series:'A', screwKind:'torx'});
+  /* 指示燈：SC 紅、電源藍（Thomann 通電照②） */
+  for (const [u, v, col] of [[isIn ? 41.8 : 42.5, isIn ? 32.8 : 32.5, '#ff3b30'], [441.9, 32.3, '#3b6cff']]){
+    ring(f, u, v, 1.3, 1.75, 0.4, mat('ledBez', '#222426', 0.4, 0.3));
+    led(f, u, v, col, true, 1.3);
+  }
+  /* 背板零件 */
+  dcJack(r, 31.3, 27.5, {locking:true});
+  usbB(r, 167.6, 29.9);
+  /* 背板 RJ45 沒有 LED、開口內黑色；兩顆 XLR 都是銀色 Torx 螺絲，孔距 19.8 × 19.8（r06 量得②） */
+  rj45(r, 199.2, 29.4, {dark:true}); rj45(r, 230.8, 29.4, {dark:true});
+  xlrF(r, 269.0, 22.8, {series:'A', metalTab:true, screwKind:'torx'});
+  xlrM(r, 319.3, 22.8, {series:'A', screwKind:'torx'});
+  slideSw(r, 360.3, 30.3, isIn ? 0 : -1);
+  slideSw(r, 401.7, 30.3, isIn ? 1 : -1);
+  /* 沒有後鎖耳：Thomann 機底照 r09 機背兩角無外凸②；Sweetwater 背板照兩端那片帶孔黑耳是前鎖耳背面的透視（比背板矮）。12-05 前誤加，Gemini 盲核指出 */
+  for (const c of Dv.g.children) c.position.z -= 2.4;
   return Dv.g;
 }
 
@@ -1846,11 +2043,12 @@ function buildCage(){
 
 /* ============================================================
    內部走線（2026-12-04 討論的方案，示意，④）
-   - StageCONNECT：WING → DN4816-I SLAVE；DN4816-I MASTER → DN4816-O SLAVE。直角 XLR，第 6U 往左側出線。
+   - StageCONNECT：WING → DN4816-I SLAVE；DN4816-I MASTER → DN4816-O SLAVE，往左側出線。
+     四個線頭都是 Switchcraft AAA LP 低矮型（AAA3FBLP／AAA3MBLP），兩條線都是 Cordial CDMX 1（12-05 定案）。
    - 供電：DN4816-I 由 WING 的 StageCONNECT 供電；DN4816-O 自備 12 V 變壓器（DC 座在第 5U，間隙 133 mm）。
    - PL-PLUS C 只用背板右半的第二組插座，低矮型直角插頭朝下出線；左半三個寬插座空著（正對 StageCONNECT）。
    - 變壓器三顆（DN4816-O、MI-909T ×2）束在第 1～4U 前方的空格，線走右側通道。
-   直角頭尺寸取零售商標示（NC3MRX-B 約 71 × 38.5 × 19 mm），未讀 Neutrik 原廠圖。
+   raXlr（Neutrik RX 直角頭，照型錄外形圖）12-05 起不再使用，保留供比較。
    ============================================================ */
 const WM = {
   sc:   () => mat('wSC', '#34506b', 0.55, 0.05),     // StageCONNECT 線：灰藍外被
@@ -1879,15 +2077,34 @@ const toParent = (g, x, y, z) => new T3.Vector3(x, y, z).applyMatrix4(g.matrix);
 function sideCyl(g, x0, len, r0, r1, z, m){       // 沿區域 x 軸的錐形圓柱（尾套）
   const c = mesh(new T3.CylinderGeometry(r1, r0, len, 20), m); c.rotation.z = -Math.PI/2; c.position.set(x0 + len/2, 0, z); g.add(c); return c;
 }
-/* 直角 XLR 頭：插入段＋直角殼＋色環＋尾套，回傳出線點 */
-function raXlr(parent, A, e, ring){
-  const g = orientG(parent, A.p, A.n, e);
-  cylZ(g, 0, 0, 0, 9.4, 15, WM.xlr(), 28);
-  rbox(g, 7, 0, 15, 38, 19.5, 21, 6, 1.5, WM.xlr());
-  const lock = box(g, -4, 9.4, 19, 8, 1.2, 10, mat('wLatch', '#6d7175', 0.35, 0.9));   // 解鎖片
-  const rg = mesh(new T3.CylinderGeometry(6.3, 6.3, 3, 24), mat('ring' + ring, ring, 0.5, 0)); rg.rotation.z = Math.PI/2; rg.position.set(27.6, 0, 25.5); g.add(rg);
-  sideCyl(g, 29, 16, 5.6, 4.0, 25.5, WM.boot());
-  return {end:toParent(g, 45, 0, 25.5), dir:toParent(g, 60, 0, 25.5)};
+/* 直角 XLR 頭（Neutrik RX 系列，型錄 XLR Cable Connectors p.5 外形圖①）：
+   NC3FRX 母頭插入段 ⌀15.8、高 41.0；NC3MRX 公頭插入段 ⌀19、高 38.5；兩者機身 ⌀20.4、長 69.3（從插入段背側量到尾套端）。
+   插進面板座的深度取 12 mm（④），所以露出高度＝型錄高 − 12。機身是圓筒、轉角圓弧，母頭背側有解鎖片。 */
+function raXlr(parent, A, e, ring, sex){
+  const g = orientG(parent, A.p, A.n, e), fem = sex !== 'M';
+  const rs = fem ? 7.9 : 9.5, R = 10.2, zc = (fem ? 41.0 : 38.5) - 12 - R, xEnd = 69.3 - rs;
+  cylZ(g, 0, 0, 0, rs, zc, WM.xlr(), 28);                                   // 插入段（露出部分）
+  const elbow = mesh(new T3.SphereGeometry(R, 24, 16), WM.xlr()); elbow.position.set(0, 0, zc); g.add(elbow);   // 圓弧轉角
+  sideCyl(g, 0, 29, R, R, zc, WM.xlr());                                    // 圓筒機身
+  if (fem) box(g, -rs - 1.4, -3, zc - 14, 1.6, 6, 9, mat('wLatch', '#6d7175', 0.35, 0.9));   // 解鎖片（背側）
+  const rg = mesh(new T3.CylinderGeometry(R + 0.3, R + 0.3, 3, 24), mat('ring' + ring, ring, 0.5, 0)); rg.rotation.z = Math.PI/2; rg.position.set(30.5, 0, zc); g.add(rg);
+  sideCyl(g, 32, xEnd - 32, R - 0.4, 6.6, zc, WM.boot());                   // 夾頭式尾套
+  for (const k of [0, 1, 2]) sideCyl(g, 37 + k * 7, 1.2, R - 0.8 - k * 0.9, R - 0.8 - k * 0.9, zc, mat('wBootGroove', '#060607', 0.8, 0));
+  return {end:toParent(g, xEnd, 0, zc), dir:toParent(g, xEnd + 15, 0, zc)};
+}
+/* Switchcraft AAA LP 低矮型頭（原廠圖面 AAA_M_LP／AAA_F_LP_SERIES Rev C①），從插合面量起：
+   公頭 AAA3MBLP：外殼 ⌀18.9 長 14.0、握把 ⌀19.7（滾花）到 28.5、應力消除環 ⌀15.1 到 35.6。
+   母頭 AAA3FBLP：外殼 ⌀15.8 長 21.2（上方解鎖片，含片總高 22.0）、握把 ⌀19.7 到 35.7、應力消除環 ⌀15.1 到 42.8。
+   線從應力消除環側面出（孔 ⌀5.46），出線方向可轉 360°②。插入深度取 12 mm（④）。e 為出線方向（垂直背板）。 */
+function aaaLP(parent, A, e, sex){
+  const g = orientG(parent, A.p, A.n, e), INS = 12, fem = sex === 'F';
+  const hL = fem ? 21.2 : 14.0, hR = fem ? 7.9 : 9.45, gEnd = fem ? 35.7 : 28.5, zc = gEnd + 3.55 - INS;
+  cylZ(g, 0, 0, 0, hR, hL - INS, WM.xlr(), 28);                                      // 外殼露出段
+  if (fem) rbox(g, 0, hR + 1.2, hL - INS - 7, 5.2, 2.6, 6, 1.0, 0.4, mat('wLatchAAA', '#2a2c2e', 0.5, 0.4));   // 解鎖片
+  cylZ(g, 0, 0, hL - INS, 9.85, gEnd - hL, texMat(knurl(), 0.6, 0.05), 32);          // 滾花握把
+  cylZ(g, 0, 0, gEnd - INS, 7.55, 7.1, WM.boot(), 24);                               // 應力消除環
+  sideCyl(g, 5.5, 4.5, 3.0, 2.7, zc, WM.boot());                                     // 側出線口
+  return {end:toParent(g, 10, 0, zc), dir:toParent(g, 20, 0, zc)};
 }
 /* 低矮型直角美規插頭（厚約 19 mm），回傳出線點 */
 function raNema(parent, A, e){
@@ -1921,31 +2138,45 @@ function cableRun(parent, from, pts, r, m, to){
   const c = new T3.CatmullRomCurve3(all, false, 'centripetal');
   parent.add(mesh(new T3.TubeGeometry(c, Math.max(80, all.length * 26), r, 10), m));
 }
-/* 變壓器（外型未查，④）：圓角盒＋兩端出線＋魔鬼氈束帶 */
-function brick(parent, cx, cz, label){
-  const y0 = CAGE.y + 16.5, W = 96, H = 31, D = 46;
+/* 變壓器：DN4816-O 原廠附 12V 2.5A 30W，料號 000-DVZ02-00010，黑殼白字標籤（③）；
+   MI-909T 原廠附 12~15V 0.5A（①手冊）。Midas 外型照 Sweetwater 附件照（②）；MIPRO 沒有照片，外殼依瓦數級距推定（④），
+   30W 約 105×48×32、6W 約 72×44×28；+x 端面是 C8 八字 AC 插座（插著 C7 頭）與 DC 出線尾套。 */
+function brick(parent, cx, cz, kind){
+  const big = kind === 'midas';
+  const y0 = CAGE.y + 16.5, W = big ? 105 : 72, H = big ? 32 : 28, D = big ? 48 : 44;
   const g = new T3.Group(); g.position.set(cx, y0, cz); parent.add(g);
-  const b = rbox(g, 0, H/2, -D/2, W, H, D, 7, 2.5, WM.brick());
-  const lab = texMat(canvasTex(60, 26, 12, x => {
-    x.fillStyle = '#1c1d1f'; x.fillRect(0, 0, 60, 26);
-    rrect(x, 30, 13, 56, 22, 2, null, '#5d6166', 0.5);
-    txt(x, label, 30, 9, 4.2, {font:FONT.hel, color:'#d9dadb', weight:700});
-    txt(x, 'INPUT 100-240V~  OUTPUT 12V ⎓', 30, 15.5, 2.3, {font:FONT.hel, color:'#a9acaf'});
-    txt(x, 'SWITCHING ADAPTER', 30, 20.5, 2.3, {font:FONT.hel, color:'#a9acaf'});
+  rbox(g, 0, H/2, -D/2, W, H, D, big ? 6 : 5, 2.2, WM.brick());
+  /* 上下殼接縫 */
+  box(g, -W/2 + 1.5, H*0.42, -D/2 - 0.05, W - 3, 0.6, D + 0.1, mat('brickSeam', '#0b0c0d', 0.8, 0));
+  const LW = big ? 72 : 50, LH = big ? 34 : 32;
+  const lab = texMat(canvasTex(LW, LH, 16, x => {
+    x.fillStyle = '#1c1d1f'; x.fillRect(0, 0, LW, LH);
+    const c = '#e4e5e6', t = (s, v, cap, w) => w ? txtFit(x, s, LW/2, v, cap, w, {color:c}) : txt(x, s, LW/2, v, cap / 0.72, {font:FONT.hel, color:c, weight:500});
+    rrect(x, LW/2, LH/2, LW - 4, LH - 4, 1.5, null, '#8a8d90', 0.35);
+    if (big){ t('SWITCHING POWER ADAPTER', 7, 2.4, 52); t('P/N 000-DVZ02-00010', 13, 2.0); t('INPUT: 100-240V~ 50/60Hz 0.8A', 19, 1.8); t('OUTPUT: 12V ⎓ 2.5A  30W', 25, 2.2, 50); }
+    else { t('SWITCHING ADAPTER', 8, 2.4, 38); t('INPUT: 100-240V~ 50/60Hz', 15, 1.8); t('OUTPUT: 12-15V ⎓ 0.5A', 22, 2.2, 38); }
   }), 0.6, 0);
-  const pl = mesh(geoKey('brickLab', () => new T3.PlaneGeometry(60, 26)), lab, false); pl.rotation.x = -Math.PI/2; pl.position.set(0, H + 0.05, 0); g.add(pl);
-  /* 兩端尾套：+x 端 DC、−x 端 AC */
-  const s1 = mesh(new T3.CylinderGeometry(3, 4.6, 12, 18), WM.boot()); s1.rotation.z = -Math.PI/2; s1.position.set(W/2 + 6, H/2, 8); g.add(s1);
-  const s2 = mesh(new T3.CylinderGeometry(3.6, 5.2, 12, 18), WM.boot()); s2.rotation.z = -Math.PI/2; s2.position.set(W/2 + 6, H/2, -10); g.add(s2);
+  /* Midas 原廠變壓器頂面素面、只有一顆小燈，銘牌在底面（Sweetwater 附件照②）；MIPRO 外型仍是推定④ */
+  if (!big){ const pl = mesh(geoKey('brickLab' + kind, () => new T3.PlaneGeometry(LW, LH)), lab, false); pl.rotation.x = -Math.PI/2; pl.position.set(-W*0.06, H + 0.05, 0); g.add(pl); }
+  else { const lamp = mesh(new T3.CylinderGeometry(1.1, 1.1, 0.4, 12), mat('brickLamp', '#1e2022', 0.35, 0.1)); lamp.position.set(-W/2 + 7, H + 0.1, D/2 - 9); g.add(lamp); }
+  /* +x 端面：C8 八字插座（凹座）＋插著的 C7 頭；DC 出線尾套 */
+  const ink = mat('brickInlet', '#060607', 0.7, 0);
+  const az = big ? 0 : -10;   // Midas 的 C8 在端面正中
+  box(g, W/2 - 0.8, H/2 - 4, az - 5, 1.0, 8, 10, ink);
+  box(g, W/2, H/2 - 3.6, az - 4.6, 9, 7.2, 9.2, WM.boot());
+  const s2 = mesh(new T3.CylinderGeometry(2.6, 3.4, 8, 16), WM.boot()); s2.rotation.z = -Math.PI/2; s2.position.set(W/2 + 10, H/2, az); g.add(s2);
+  /* DC 出線：Midas 從 C8 插座的另一端出（附件照②），MIPRO 推定同側④ */
+  const dx = big ? -1 : 1;
+  const s1 = mesh(new T3.CylinderGeometry(2.6, 4.4, 13, 18), WM.boot()); s1.rotation.z = -dx * Math.PI/2; s1.position.set(dx * (W/2 + 6), H/2, big ? 0 : 8); g.add(s1);
   /* 束帶 */
-  for (const sx of [-26, 26]){
+  for (const sx of big ? [-28, 28] : [-18, 18]){
     box(g, sx - 9, H + 0.2, -D/2 - 1.2, 18, 1.4, D + 2.4, WM.strap());
     box(g, sx - 9, 0, -D/2 - 1.4, 18, H + 1.6, 1.4, WM.strap());
     box(g, sx - 9, 0, D/2, 18, H + 1.6, 1.4, WM.strap());
   }
   g.updateMatrix();
-  const dcEnd = new T3.Vector3(W/2 + 12, H/2, 8).applyMatrix4(g.matrix), acEnd = new T3.Vector3(W/2 + 12, H/2, -10).applyMatrix4(g.matrix);
-  return {dc:{end:dcEnd, dir:dcEnd.clone().add(new T3.Vector3(16, 0, 0))}, ac:{end:acEnd, dir:acEnd.clone().add(new T3.Vector3(16, 0, 0))}};
+  const dcEnd = new T3.Vector3(dx * (W/2 + 12), H/2, big ? 0 : 8).applyMatrix4(g.matrix), acEnd = new T3.Vector3(W/2 + 12, H/2, az).applyMatrix4(g.matrix);
+  return {dc:{end:dcEnd, dir:dcEnd.clone().add(new T3.Vector3(dx * 16, 0, 0))}, ac:{end:acEnd, dir:acEnd.clone().add(new T3.Vector3(16, 0, 0))}};
 }
 /* 束線帶：套在通道裡幾條線外面 */
 function tie(parent, x, y, z, r){
@@ -1956,30 +2187,32 @@ function buildWiring(dev, ref){
   const g = new T3.Group(); ref.updateMatrixWorld(true);
   const wing = dev.wingrack, dnI = dev.dn4816i, dnO = dev.dn4816o, fur = dev.plplusc, pair = dev.mi909t2;
   const KR = 176 / 183, nx = new T3.Vector3(-1, 0, 0), dn = new T3.Vector3(0, -1, 0), up = new T3.Vector3(0, 1, 0);
-  const ORANGE = '#e07b28', GREEN = '#4f8f5a';
   /* ---- StageCONNECT ---- */
-  const wSC  = raXlr(g, rearAnchor(wing, 220.7, 157.1 * KR, ref), up, ORANGE);      // WING 母頭插公座，往上出線
-  const iSL  = raXlr(g, rearAnchor(dnI, 288, 28, ref), nx, ORANGE);                 // DN4816-I SLAVE（公頭）
-  const iMA  = raXlr(g, rearAnchor(dnI, 339, 28, ref), nx, GREEN);                  // DN4816-I MASTER（母頭）
-  const oSL  = raXlr(g, rearAnchor(dnO, 288, 28, ref), nx, GREEN);                  // DN4816-O SLAVE
+  /* 12-05 定案：四個 StageCONNECT 線頭全部用 Switchcraft AAA LP 低矮型（母頭 AAA3FBLP、公頭 AAA3MBLP），兩條線都用 Cordial CDMX 1
+     （110 Ω、外徑 4.5 mm①；AAA LP 線徑上限 5.2 mm②）。起因是 Neutrik 直角頭的橫臂約 60 mm，DN4816-I SLAVE 會撞到 50.3 mm 外的 MASTER 頭 */
+  const wSC  = aaaLP(g, rearAnchor(wing, 220.7, 157.1 * KR, ref), up, 'F');      // WING 公座插母頭，往上出線
+  const iSL  = aaaLP(g, rearAnchor(dnI, 269.0, 22.8, ref), nx, 'M');            // DN4816-I SLAVE（公頭）
+  const iMA  = aaaLP(g, rearAnchor(dnI, 319.3, 22.8, ref), nx, 'F');            // DN4816-I MASTER（母頭）
+  const oSL  = aaaLP(g, rearAnchor(dnO, 269.0, 22.8, ref), nx, 'M');            // DN4816-O SLAVE（公頭）
   const yI = iSL.end.y, yO = oSL.end.y;
-  /* WING → DN4816-I：往外拉離 WING 背板的接頭區，沿左側通道上到第 6U，從 MASTER 頭的後方（靠 Furman 那側）繞進來 */
-  cableRun(g, wSC, [[4, 150, 150], [-40, 162, 168], [-130, 168, 172], [-205, 172, 160], [-244, 182, 128], [-254, 205, 92], [-254, 245, 58], [-252, 278, 38], [-238, yI - 6, 29], [-190, yI - 2, 27], [-150, yI, 28]], 3.3, WM.sc(), iSL);
+  /* WING → DN4816-I：往外拉離 WING 背板的接頭區，沿左側通道上到 DN4816-I，在離背板約 44 mm、比 SLAVE 中心高約 9 mm 處橫走，
+     越過 MASTER 頭（露出 30.8 mm）上方後方，再彎回 SLAVE 的側出線口 */
+  cableRun(g, wSC, [[4, 150, 150], [-40, 162, 168], [-130, 168, 172], [-205, 172, 160], [-244, 182, 128], [-254, 205, 92], [-254, 245, 58], [-252, 278, 40], [-244, yI + 6, 44], [-180, yI + 9, 45], [-110, yI + 8, 44], [-86, yI + 4, 34]], 2.25, WM.sc(), iSL);
   /* DN4816-I MASTER → DN4816-O SLAVE：左側通道下到第 5U */
-  cableRun(g, iMA, [[-205, yI, 61], [-238, yI - 8, 63], [-246, yI - 26, 64], [-244, yO + 12, 63], [-222, yO + 2, 61], [-185, yO, 59.5]], 3.3, WM.sc(), oSL);
+  cableRun(g, iMA, [[-205, yI, 61], [-238, yI - 8, 63], [-246, yI - 26, 64], [-244, yO + 12, 63], [-222, yO + 2, 61], [-185, yO, 59.5], [-110, yO + 2, 40]], 2.25, WM.sc(), oSL);
   /* ---- 第 6U：PL-PLUS C 背板右半四個插座，直角頭朝下 ---- */
   const fo = [229.0, 261.3, 293.5, 326.6].map(u => raNema(g, rearAnchor(fur, u, 21, ref), dn));
   /* ---- DC 插頭 ---- */
-  const oDC = dcPlug(g, rearAnchor(dnO, 49, 25, ref), true);                         // DN4816-O 鎖定式 DC
+  const oDC = dcPlug(g, rearAnchor(dnO, 31.3, 27.5, ref), true);                         // DN4816-O 鎖定式 DC
   const [mA, mB] = pair.userData.pair;
   const mDC = [mA, mB].map(m => dcPlug(g, rearAnchor(m, 193.5, 20, ref), false));    // MI-909T ×2
   /* ---- WING 電源：C13 直頭 ---- */
   const wPW = c13Plug(g, rearAnchor(wing, 23.3, 150 * KR + 12, ref));
   /* ---- 第 1～4U 前方：三顆變壓器 ---- */
   const zB = 196;
-  const bO = brick(g, 128, zB, 'DN4816-O  12V 2.5A');
-  const bA = brick(g, 14, zB, 'MI-909T  DC 12-15V');
-  const bB = brick(g, -100, zB, 'MI-909T  DC 12-15V');
+  const bO = brick(g, 145, zB, 'midas');
+  const bA = brick(g, 4, zB, 'mipro');
+  const bB = brick(g, -110, zB, 'mipro');
   /* 右側通道（x 244～264）的走線：每條一個固定的 (x, z) 車道 */
   const yLow = 92, front = 236;
   /* PL-PLUS C → WING 電源 */
@@ -1990,7 +2223,7 @@ function buildWiring(dev, ref){
   toBrickAC(fo[2], bA, 250, 26);
   toBrickAC(fo[3], bB, 255, 36);
   /* 變壓器 DC → 器材 */
-  cableRun(g, bO.dc, [[bO.dc.dir.x + 10, 82, zB + 30], [244, 92, 186], [247, 150, 110], [247, 220, 56], [238, 250, 46], [200, oDC.dir.y - 6, oDC.dir.z]], 2.6, WM.dc(), oDC);
+  cableRun(g, bO.dc, [[bO.dc.dir.x - 4, 96, zB + 8], [86, 108, zB + 26], [208, 106, zB + 30], [244, 92, 186], [247, 150, 110], [247, 220, 56], [238, 250, 46], [200, oDC.dir.y - 6, oDC.dir.z]], 2.6, WM.dc(), oDC);
   cableRun(g, bA.dc, [[bA.dc.dir.x + 12, 84, zB + 34], [150, 86, front - 6], [232, 90, 214], [252, 100, 170], [252, 170, 90], [252, 228, 28], [236, 252, 4], [210, mDC[0].dir.y - 4, mDC[0].dir.z + 6]], 2.6, WM.dc(), mDC[0]);
   cableRun(g, bB.dc, [[bB.dc.dir.x + 12, 86, zB + 36], [40, 90, front - 2], [228, 96, 218], [254, 106, 176], [255, 170, 92], [254, 230, 22], [236, 254, -2], [140, 258, -6], [40, 260, -8], [mDC[1].dir.x + 10, mDC[1].dir.y - 2, mDC[1].dir.z + 6]], 2.6, WM.dc(), mDC[1]);
   /* 束線帶：右側通道兩處、左側一處 */
@@ -2288,7 +2521,7 @@ function renderReport(){
     <h2 class="sec">內部走線方案（12-04，示意）</h2>
     <div class="msg ok">第 6U：兩塊背板只隔 72 mm。StageCONNECT 改用直角 XLR、往左側通道出線；PL-PLUS C 只用背板右半第二組插座、低矮型直角頭朝下出線，左半三個寬插座空著（它們正對 StageCONNECT）。</div>
     <div class="msg ok">供電：DN4816-I 由 WING 的 StageCONNECT 供電（8.5 W）；DN4816-O 自備 12 V 變壓器，DC 座在第 5U（間隙 133 mm）。三顆變壓器束在第 1～4U 前方空格，線走右側通道。</div>
-    <div class="note">色環：橘＝WING → DN4816-I；綠＝DN4816-I → DN4816-O。直角頭尺寸、耗電 8.5／9 W、StageCONNECT 主端 18 W 都只來自搜尋摘要，未讀原頁；變壓器外型未查（④）。上架前仍要實際插一次。</div>
+    <div class="note">StageCONNECT 兩條線都是 Cordial CDMX 1（110 Ω、外徑 4.5 mm），四個線頭都是 Switchcraft AAA LP：兩顆 SLAVE 插公頭 AAA3MBLP，WING 與 DN4816-I MASTER 插母頭 AAA3FBLP。StageCONNECT 主端 12 V／18 W 照 Midas 官網（①）；耗電 8.5／9 W 只來自搜尋摘要，未讀原頁。變壓器：DN4816-O 原廠 12 V 2.5 A（料號 000-DVZ02-00010，③），外型照 Sweetwater 附件照（②）；MI-909T 原廠 12~15 V 0.5 A（①手冊），外型沒找到照片，是推定的（④）。上架前仍要實際插一次。</div>
     <div class="msg warn">第 5U：MI-909T 背板天線朝箱內，直立會穿過第 6U 與 WING 頂面，對面 DN4816-O 背板只隔 133 mm。模型預設「收平」，可切「直立」看干涉；走線方案不處理天線，要另用同軸線引出。</div>`;
   R.querySelectorAll('.card').forEach(c => c.onclick = () => focusItem(c.dataset.g));
 }
