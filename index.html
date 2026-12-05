@@ -2597,7 +2597,7 @@ const INFO = {
     note:'後裝，觸控螢幕朝箱子背面，接頭全朝箱內。提把向後凸出約 26 mm。'},
   plplusc:{name:'Furman PL-PLUS C', spec:'482.6 × 44 × 267 mm・1U', d:267,
     src:'前面板：Sweetwater 高解析照主線親量 ②；背板：Reverb 賣家照 ③＋手冊 p.6 ②；後兩組電壓燈顏色 ④',
-    note:'後裝，前面板朝箱子背面；背板 8 個插座朝箱內，對面就是 DN4816-I 背板，兩背板之間 72 mm。'},
+    note:'後裝，前面板朝箱子背面；背板 8 個插座朝箱內，對面就是 DN4816-I 背板，兩背板之間約 103 mm。'},
   dn4816o:{name:'Midas DN4816-O', spec:'483 × 49 × 169 mm・1U', d:169,
     src:'前面板：Sweetwater 實拍 ②；背板排列：Sweetwater 背面照 ②（開關位置與 -I 對照推定 ④）',
     note:'前裝。16 個 XLR 公座朝箱子正面。'},
@@ -2616,7 +2616,10 @@ const S = {
   view:{yaw:0.62, pitch:0.34, dist:2100, tx:0, ty:0}, tgt:new T3.Vector3(0, 420, 0),
   inbox:'dn4816i'      // 第 6U 前裝的輸入介面：DN4816-I 或 SC16-I（12-05 選項）
 };
-const infoOf = gid => gid === 'dn4816i' && S.inbox === 'sc16i' ? INFO.sc16i : INFO[gid];
+const infoOf = gid => S.inbox !== 'sc16i' ? INFO[gid]
+  : gid === 'dn4816i' ? INFO.sc16i
+  : gid === 'plplusc' ? Object.assign({}, INFO.plplusc, {note:'後裝，前面板朝箱子背面；背板 8 個插座朝箱內，對面就是 SC16-I 背板，兩背板之間約 81 mm。'})
+  : INFO[gid];
 /* 手機（700 px 以下）：名稱標籤在小畫面會互相疊住，預設關閉，要看再勾 */
 const NARROW = matchMedia('(max-width:700px)').matches;
 if (NARROW) S.labels = false;
@@ -2773,6 +2776,7 @@ opts.querySelectorAll('.seg').forEach(s => s.addEventListener('click', e => {
   if (k === 'cage'){ cageLiftTarget = liftFor(); }
   if (k === 'lid') rebuild('case');
   if (k === 'antenna' || k === 'inbox') rebuild('gear');
+  if (k === 'inbox') renderElev();   // 機架配置圖的名稱也要跟著換（12-05 他回報切換後還是 DN4816-I）
   renderReport(); dirty = true;
 }));
 opts.querySelectorAll('[data-c]').forEach(c => c.addEventListener('change', () => {
@@ -2880,12 +2884,12 @@ function renderReport(){
     <div class="note">蚌殼式 iSeries 防水箱：上蓋沿後緣鉸鏈掀開，箱內放一組可整組提出的射出成型機架框（頂板、X 形肋底盤、四根立柱軌），框外包 PE 泡棉。尺寸照工具；外觀照 SKB 原廠產品頁 5 張照片 ①。</div>
     <div class="note">照片沒拍到、所以是推定的（④）：左側扣鎖個數（比照右側做 2 個）、拉桿位置、立柱軌孔型（做成圓孔）、框內前後淨空 50.8（工具 derived 值）。</div>
     <h2 class="sec">內部走線方案（12-04，示意）</h2>
-    <div class="msg ok">第 6U：兩塊背板只隔 72 mm。StageCONNECT 改用直角 XLR、往左側通道出線；PL-PLUS C 只用背板右半第二組插座、低矮型直角頭朝下出線，左半三個寬插座空著（它們正對 StageCONNECT）。</div>
-    <div class="msg ok">供電：DN4816-I 由 WING 的 StageCONNECT 供電（8.5 W）；DN4816-O 自備 12 V 變壓器，DC 座在第 5U（間隙 133 mm）。三顆變壓器用 3M Dual Lock 貼在底板（扣合厚 5.7 mm），兩顆在第 1～4U 前方空格、MI-909T 第二顆移到 WING 背板前；AC、DC 線走右側通道。</div>
+    ${S.inbox === 'sc16i' ? '' : `<div class="msg ok">第 6U：兩塊背板相隔約 103 mm。StageCONNECT 改用直角 XLR、往左側通道出線；PL-PLUS C 只用背板右半第二組插座、低矮型直角頭朝下出線，左半三個寬插座空著（它們正對 StageCONNECT）。</div>`}
+    <div class="msg ok">供電：${S.inbox === 'sc16i' ? 'SC16-I 照背板 DC 座接自己的 12 V 變壓器（見下方 SC16-I 選項）' : 'DN4816-I 由 WING 的 StageCONNECT 供電（8.5 W）'}；DN4816-O 自備 12 V 變壓器，DC 座在第 5U（間隙 133 mm）。${S.inbox === 'sc16i' ? '四' : '三'}顆變壓器用 3M Dual Lock 貼在底板（扣合厚 5.7 mm），兩顆在第 1～4U 前方空格、MI-909T 第二顆移到 WING 背板前${S.inbox === 'sc16i' ? '、SC16-I 那顆在右後方' : ''}；AC、DC 線走右側通道。</div>
     ${S.inbox === 'sc16i' ? `<div class="msg ok">SC16-I 選項：第 6U 換成 Behringer SC16-I。機身深約 160 mm（DN4816-I 是 135），背板到 PL-PLUS C 背板剩 81 mm。StageCONNECT CLIENT 與 HOST 只隔 35.5 mm，CLIENT 的 AAA LP 改成朝下出線、直接垂直下到 WING；HOST 往左接 DN4816-O SLAVE。SC16-I 背板有 12 V 2.5 A DC 輸入，模型加一顆變壓器貼在右後方底板，AC 插 PL-PLUS C 背板左半第三個插座（原本空著），MI-909T 第二顆變壓器往左挪 56 mm。</div>
     <div class="note">SC16-I 前後面板照原廠產品照量測（①）；尺寸 483 × 169 × 49 mm、2.2 kg 是 Thomann 與 Muziker 規格（②）。推定的（④）：機身深 160（規格 169 是否含接頭沒寫）、CLIENT 能不能由 WING 經 StageCONNECT 供電（原廠沒寫，模型照背板 DC 座接變壓器）、變壓器外形、DC 插頭是否鎖定式。</div>` : ''}
     <div class="msg ok">路由器：TP-Link TL-WR3002X（104 × 90 × 28 mm），同樣用 Dual Lock 貼在底板左前方，接孔面朝 WING。LAN 孔用一條短網路線接 WING 背板的網路孔，只給 WING 用；電源是原廠 USB-C 充電頭，插在 PL-PLUS C 背板原本空著的第 8 孔，USB-C 線沿 WING 背板前方下到底板再接進路由器。</div>
-    <div class="note">StageCONNECT 兩條線都是 Cordial CDMX 1（110 Ω、外徑 4.5 mm），四個線頭都是 Switchcraft AAA LP：兩顆 SLAVE 插公頭 AAA3MBLP，WING 與 DN4816-I MASTER 插母頭 AAA3FBLP。StageCONNECT 主端 12 V／18 W 照 Midas 官網（①）；耗電 8.5／9 W 只來自搜尋摘要，未讀原頁。變壓器：DN4816-O 原廠 12 V 2.5 A（料號 000-DVZ02-00010，③），外型照 Sweetwater 附件照（②）；MI-909T 原廠 12~15 V 0.5 A（①手冊），外型沒找到照片，是推定的（④）。上架前仍要實際插一次。路由器外形與接孔照 TP-Link 原廠快速安裝指南與產品頁（①）；原廠充電頭的外形沒找到尺寸，模型是推定的（④）；網路線顏色只為了在模型裡分辨，實物照你買的線。</div>
+    <div class="note">StageCONNECT 兩條線都是 Cordial CDMX 1（110 Ω、外徑 4.5 mm），四個線頭都是 Switchcraft AAA LP：${S.inbox === 'sc16i' ? 'SC16-I CLIENT 與 DN4816-O SLAVE 插公頭 AAA3MBLP，WING 與 SC16-I HOST 插母頭 AAA3FBLP' : '兩顆 SLAVE 插公頭 AAA3MBLP，WING 與 DN4816-I MASTER 插母頭 AAA3FBLP'}。StageCONNECT 主端 12 V／18 W 照 Midas 官網（①）；耗電 8.5／9 W 只來自搜尋摘要，未讀原頁。變壓器：DN4816-O 原廠 12 V 2.5 A（料號 000-DVZ02-00010，③），外型照 Sweetwater 附件照（②）；MI-909T 原廠 12~15 V 0.5 A（①手冊），外型沒找到照片，是推定的（④）。上架前仍要實際插一次。路由器外形與接孔照 TP-Link 原廠快速安裝指南與產品頁（①）；原廠充電頭的外形沒找到尺寸，模型是推定的（④）；網路線顏色只為了在模型裡分辨，實物照你買的線。</div>
     <div class="msg warn">第 5U：MI-909T 背板天線朝箱內，直立會穿過第 6U 與 WING 頂面，對面 DN4816-O 背板只隔 133 mm。模型預設「收平」，可切「直立」看干涉；走線方案不處理天線，要另用同軸線引出。</div>`;
   R.querySelectorAll('.card').forEach(c => c.onclick = () => focusItem(c.dataset.g));
 }
