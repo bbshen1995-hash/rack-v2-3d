@@ -25,14 +25,19 @@ const INFO = {
   dn4816i:{name:'Midas DN4816-I', spec:'483 × 49 × 169 mm・1U', d:169,
     src:'前面板：Sweetwater 實拍 ②；背板：Thomann 背面照主線親量 ②；LED 顏色：Thomann 通電照 ②',
     note:'前裝。16 個 Neutrik combo 朝箱子正面。'},
+  sc16i:{name:'Behringer SC16-I', spec:'483 × 49 × 169 mm・1U・2.2 kg', d:169,
+    src:'前後面板：原廠產品照四張主線親量 ①；尺寸重量：Thomann、Muziker 規格 ②；機身深 160 與變壓器外形是推定的 ④',
+    note:'前裝（選項，取代 DN4816-I）。16 個 combo 朝箱子正面（1～8 TRIAD 麥克風前級、9～16 線路）；背板 StageCONNECT CLIENT 接 WING、HOST 接 DN4816-O；背板有 12 V 2.5 A DC 輸入，模型照外接變壓器畫。'},
   mi909t2:{name:'MIPRO MI-909T ×2', spec:'各 210 × 44 × 206 mm・半寬並排 1U', d:206,
     src:'前面板：原廠產品圖 ①；背板：原廠手冊 Fig.1 ①；天線長度與雙機上架套件外觀未查到 ④',
     note:'後裝，前面板朝箱子背面；背板（含 TNC 天線座）朝箱內，對面是 DN4816-O 背板，間距 133 mm。'},
 };
 const S = {
   shell:true, cageTop:true, wiring:true, shellOpacity:1, lid:'open', cage:'out', foam:true, gear:true, labels:true, antenna:'flat',
-  view:{yaw:0.62, pitch:0.34, dist:2100, tx:0, ty:0}, tgt:new T3.Vector3(0, 420, 0)
+  view:{yaw:0.62, pitch:0.34, dist:2100, tx:0, ty:0}, tgt:new T3.Vector3(0, 420, 0),
+  inbox:'dn4816i'      // 第 6U 前裝的輸入介面：DN4816-I 或 SC16-I（12-05 選項）
 };
+const infoOf = gid => gid === 'dn4816i' && S.inbox === 'sc16i' ? INFO.sc16i : INFO[gid];
 /* 手機（700 px 以下）：名稱標籤在小畫面會互相疊住，預設關閉，要看再勾 */
 const NARROW = matchMedia('(max-width:700px)').matches;
 if (NARROW) S.labels = false;
@@ -52,7 +57,7 @@ function buildGear(){
     if (it.gid === 'wingrack') o = buildWingRack();
     else if (it.gid === 'plplusc') o = buildPLPlusC();
     else if (it.gid === 'dn4816o') o = buildDN4816('O');
-    else if (it.gid === 'dn4816i') o = buildDN4816('I');
+    else if (it.gid === 'dn4816i') o = S.inbox === 'sc16i' ? buildSC16I() : buildDN4816('I');
     else if (it.gid === 'mi909t2') o = buildMI909Pair(S.antenna);
     const y = CAGE.yBase + it.pos * U + (it.u * U - devHeight(it)) / 2;
     if (it.side === 'F') o.position.set(0, y, CAGE.zF);
@@ -171,6 +176,7 @@ const opts = document.getElementById('opts');
 opts.innerHTML = `
   <div class="og"><span>機架框</span><span class="seg" data-k="cage"><button data-v="in">放入箱內</button><button data-v="out">提出</button></span></div>
   <div class="og"><span>上蓋</span><span class="seg" data-k="lid"><button data-v="closed">關</button><button data-v="open">開</button><button data-v="off">拿掉</button></span></div>
+  <div class="og"><span>第 6U 輸入</span><span class="seg" data-k="inbox"><button data-v="dn4816i">DN4816-I</button><button data-v="sc16i">SC16-I</button></span></div>
   <div class="og"><span>天線</span><span class="seg" data-k="antenna"><button data-v="flat">收平</button><button data-v="up">直立</button><button data-v="off">卸下</button></span></div>
   <label><input type="checkbox" data-c="shell" checked> 箱殼</label>
   <label><input type="checkbox" data-c="cageTop" checked> 機架框頂板</label>
@@ -187,7 +193,7 @@ opts.querySelectorAll('.seg').forEach(s => s.addEventListener('click', e => {
   S[k] = b.dataset.v; syncSeg();
   if (k === 'cage'){ cageLiftTarget = liftFor(); }
   if (k === 'lid') rebuild('case');
-  if (k === 'antenna') rebuild('gear');
+  if (k === 'antenna' || k === 'inbox') rebuild('gear');
   renderReport(); dirty = true;
 }));
 opts.querySelectorAll('[data-c]').forEach(c => c.addEventListener('change', () => {
@@ -212,7 +218,7 @@ function makeLabels(){
   labelsEl.innerHTML = ''; labelList = [];
   for (const it of V2.items){
     const d = document.createElement('div'); d.className = 'lab ' + (it.side === 'F' ? 'f' : 'r');
-    d.textContent = INFO[it.gid].name + (it.side === 'F' ? '・前裝' : '・後裝');
+    d.textContent = infoOf(it.gid).name + (it.side === 'F' ? '・前裝' : '・後裝');
     d.onclick = () => focusItem(it.gid);
     labelsEl.appendChild(d);
     const h = devHeight(it);
@@ -271,7 +277,7 @@ function renderElev(){
     for (const it of V2.items.filter(i => i.side === side)){
       const u = document.createElement('div'); u.className = 'unit ' + (side === 'F' ? 'f' : 'r');
       u.style.bottom = (3 + it.pos * SLOT) + 'px'; u.style.height = (it.u * SLOT - 2) + 'px';
-      u.textContent = INFO[it.gid].name; u.onclick = () => focusItem(it.gid); el.appendChild(u);
+      u.textContent = infoOf(it.gid).name; u.onclick = () => focusItem(it.gid); el.appendChild(u);
     }
   }
   document.getElementById('fCap').textContent = '2U'; document.getElementById('rCap').textContent = '6U';
@@ -279,7 +285,7 @@ function renderElev(){
 function renderReport(){
   const R = document.getElementById('report');
   const cards = V2.items.slice().sort((a, b) => b.pos - a.pos || (a.side < b.side ? -1 : 1)).map(it => {
-    const I = INFO[it.gid];
+    const I = infoOf(it.gid);
     return `<div class="card" data-g="${it.gid}"><div class="n">${I.name}</div>
       <div class="m"><span class="pill u">第 ${it.pos + 1}${it.u > 1 ? '–' + (it.pos + it.u) : ''}U</span><span class="pill">${it.side === 'F' ? '前裝' : '後裝'}</span><span class="pill d">${I.spec}</span></div>
       <div class="note">${I.note}</div><div class="src">${I.src}</div></div>`;
@@ -296,8 +302,11 @@ function renderReport(){
     <div class="note">照片沒拍到、所以是推定的（④）：左側扣鎖個數（比照右側做 2 個）、拉桿位置、立柱軌孔型（做成圓孔）、框內前後淨空 50.8（工具 derived 值）。</div>
     <h2 class="sec">內部走線方案（12-04，示意）</h2>
     <div class="msg ok">第 6U：兩塊背板只隔 72 mm。StageCONNECT 改用直角 XLR、往左側通道出線；PL-PLUS C 只用背板右半第二組插座、低矮型直角頭朝下出線，左半三個寬插座空著（它們正對 StageCONNECT）。</div>
-    <div class="msg ok">供電：DN4816-I 由 WING 的 StageCONNECT 供電（8.5 W）；DN4816-O 自備 12 V 變壓器，DC 座在第 5U（間隙 133 mm）。三顆變壓器束在第 1～4U 前方空格，線走右側通道。</div>
-    <div class="note">StageCONNECT 兩條線都是 Cordial CDMX 1（110 Ω、外徑 4.5 mm），四個線頭都是 Switchcraft AAA LP：兩顆 SLAVE 插公頭 AAA3MBLP，WING 與 DN4816-I MASTER 插母頭 AAA3FBLP。StageCONNECT 主端 12 V／18 W 照 Midas 官網（①）；耗電 8.5／9 W 只來自搜尋摘要，未讀原頁。變壓器：DN4816-O 原廠 12 V 2.5 A（料號 000-DVZ02-00010，③），外型照 Sweetwater 附件照（②）；MI-909T 原廠 12~15 V 0.5 A（①手冊），外型沒找到照片，是推定的（④）。上架前仍要實際插一次。</div>
+    <div class="msg ok">供電：DN4816-I 由 WING 的 StageCONNECT 供電（8.5 W）；DN4816-O 自備 12 V 變壓器，DC 座在第 5U（間隙 133 mm）。三顆變壓器用 3M Dual Lock 貼在底板（扣合厚 5.7 mm），兩顆在第 1～4U 前方空格、MI-909T 第二顆移到 WING 背板前；AC、DC 線走右側通道。</div>
+    ${S.inbox === 'sc16i' ? `<div class="msg ok">SC16-I 選項：第 6U 換成 Behringer SC16-I。機身深約 160 mm（DN4816-I 是 135），背板到 PL-PLUS C 背板剩 81 mm。StageCONNECT CLIENT 與 HOST 只隔 35.5 mm，CLIENT 的 AAA LP 改成朝下出線、直接垂直下到 WING；HOST 往左接 DN4816-O SLAVE。SC16-I 背板有 12 V 2.5 A DC 輸入，模型加一顆變壓器貼在右後方底板，AC 插 PL-PLUS C 背板左半第三個插座（原本空著），MI-909T 第二顆變壓器往左挪 56 mm。</div>
+    <div class="note">SC16-I 前後面板照原廠產品照量測（①）；尺寸 483 × 169 × 49 mm、2.2 kg 是 Thomann 與 Muziker 規格（②）。推定的（④）：機身深 160（規格 169 是否含接頭沒寫）、CLIENT 能不能由 WING 經 StageCONNECT 供電（原廠沒寫，模型照背板 DC 座接變壓器）、變壓器外形、DC 插頭是否鎖定式。</div>` : ''}
+    <div class="msg ok">路由器：TP-Link TL-WR3002X（104 × 90 × 28 mm），同樣用 Dual Lock 貼在底板左前方，接孔面朝 WING。LAN 孔用一條短網路線接 WING 背板的網路孔，只給 WING 用；電源是原廠 USB-C 充電頭，插在 PL-PLUS C 背板原本空著的第 8 孔，USB-C 線沿 WING 背板前方下到底板再接進路由器。</div>
+    <div class="note">StageCONNECT 兩條線都是 Cordial CDMX 1（110 Ω、外徑 4.5 mm），四個線頭都是 Switchcraft AAA LP：兩顆 SLAVE 插公頭 AAA3MBLP，WING 與 DN4816-I MASTER 插母頭 AAA3FBLP。StageCONNECT 主端 12 V／18 W 照 Midas 官網（①）；耗電 8.5／9 W 只來自搜尋摘要，未讀原頁。變壓器：DN4816-O 原廠 12 V 2.5 A（料號 000-DVZ02-00010，③），外型照 Sweetwater 附件照（②）；MI-909T 原廠 12~15 V 0.5 A（①手冊），外型沒找到照片，是推定的（④）。上架前仍要實際插一次。路由器外形與接孔照 TP-Link 原廠快速安裝指南與產品頁（①）；原廠充電頭的外形沒找到尺寸，模型是推定的（④）；網路線顏色只為了在模型裡分辨，實物照你買的線。</div>
     <div class="msg warn">第 5U：MI-909T 背板天線朝箱內，直立會穿過第 6U 與 WING 頂面，對面 DN4816-O 背板只隔 133 mm。模型預設「收平」，可切「直立」看干涉；走線方案不處理天線，要另用同軸線引出。</div>`;
   R.querySelectorAll('.card').forEach(c => c.onclick = () => focusItem(c.dataset.g));
 }
@@ -339,7 +348,7 @@ window.addEventListener('resize', resize);
 
 /* ---------- 啟動 ---------- */
 document.getElementById('hName').textContent = '120426 Rack V2';
-document.getElementById('hSpec').textContent = 'SKB 3i-2424M146U・6U・軌深 508 mm・5 款 6 台器材';
+document.getElementById('hSpec').textContent = 'SKB 3i-2424M146U・6U・軌深 508 mm・5 款 6 台器材＋路由器';
 lights(); rebuild(); renderElev(); renderReport(); resize();
 requestAnimationFrame(frame);
 window.__rack = {S, devices, scene, renderer, focusItem, rebuild};

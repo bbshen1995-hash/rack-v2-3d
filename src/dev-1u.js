@@ -132,6 +132,110 @@ function buildDN4816(kind){
   slideSw(r, 401.7, 30.3, isIn ? 1 : -1);
   /* 沒有後鎖耳：Thomann 機底照 r09 機背兩角無外凸②；Sweetwater 背板照兩端那片帶孔黑耳是前鎖耳背面的透視（比背板矮）。12-05 前誤加，Gemini 盲核指出 */
   for (const c of Dv.g.children) c.position.z -= 2.4;
+  Dv.g.userData.ports = {slave:[269.0, 22.8], master:[319.3, 22.8]};
+  return Dv.g;
+}
+
+/* ---------- Behringer SC16-I（選項：取代 DN4816-I）----------
+   前後板座標：原廠產品照（正面 4762 px、背面 4716 px，每 mm 9.863 px）量得①，見 research/SC16-I-面板量測.md。
+   尺寸 483 × 169 × 49 mm（Thomann、Muziker②）；機身深 160 是推定的（169 扣掉背板接頭與面板凸出④）。
+   背板 u 從背面看的左緣算，背板寬 434；背面照有透視，以背板中心換算。 */
+function buildSC16I(){
+  const W = 482.6, BW = 434, BH = 43.4, D = 160, WT = '#eceded', PANEL = '#2a2b2d';
+  const cu = i => 42.0 + i * 24.45, CV = 23.7;
+  const EU = [8.3, W - 8.3], EV = [6.1, 37.9];
+  const T = (x, s, u, v, cap, o) => txt(x, s, u, v, cap / 0.72, Object.assign({font:FONT.din, weight:700, color:WT}, o || {}));
+  const iconM = (x, cx, cy, h, col) => {   // MIDI 的粗體方角 m
+    const w = h * 0.86; rrect(x, cx, cy, w, h, h * 0.12, col);
+    x.fillStyle = PANEL; for (const k of [-1, 1]) x.fillRect(cx + k * w * 0.19 - w * 0.07, cy - h * 0.16, w * 0.14, h * 0.66);
+  };
+  const iconPwr = (x, cx, cy, h, col) => { circ(x, cx, cy, h * 0.44, null, col, h * 0.11); x.save(); x.strokeStyle = col; x.lineWidth = h * 0.11; x.beginPath(); x.moveTo(cx, cy - h * 0.24); x.lineTo(cx, cy + h * 0.2); x.stroke(); x.restore(); };
+  const iconLink = (x, cx, cy, h, col) => {   // StageCONNECT：上下兩個相扣的環
+    x.save(); x.strokeStyle = col; x.lineWidth = h * 0.11;
+    x.beginPath(); x.arc(cx + h * 0.05, cy - h * 0.2, h * 0.21, Math.PI * 0.75, Math.PI * 2.25); x.stroke();
+    x.beginPath(); x.arc(cx - h * 0.05, cy + h * 0.2, h * 0.21, -Math.PI * 0.25, Math.PI * 1.25); x.stroke(); x.restore();
+  };
+  const logo = (x, cx, cy, w, cap) => txtFit(x, 'behringer', cx, cy, cap, w, {font:'"Avenir Next","Century Gothic","Futura","Helvetica Neue",Arial,sans-serif', weight:500, color:WT});
+  const front = (x) => {
+    x.fillStyle = PANEL; x.fillRect(0, 0, W, H1); grain(x, W, H1, 0.25, 41);
+    /* 鎖耳是機身側板折出來的：折線處一道圓角高光＋陰影，面板內側上下各一個小缺口 */
+    for (const [u0, s] of [[23.9, 1], [W - 23.9, -1]]){
+      const g = x.createLinearGradient(u0 - s * 1.2, 0, u0 + s * 1.6, 0);
+      g.addColorStop(0, 'rgba(255,255,255,.10)'); g.addColorStop(0.45, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g; x.fillRect(Math.min(u0 - s * 1.2, u0 + s * 1.6), 0, 2.8, H1);
+      x.fillStyle = '#0a0a0b'; for (const v of [4.7, 38.4]) x.fillRect(u0 + s * 1.1 - 0.35, v - 0.9, 0.7, 1.8);
+    }
+    for (const u of EU) for (const v of EV) earSlot(x, u, v, 9.6, 7.1);
+    for (let i = 0; i < 16; i++){ holeShadow(x, cu(i), CV, 11.4); T(x, String(i + 1), cu(i), 38.6, 2.4); }
+    T(x, 'LINE', 225.5, 38.6, 2.4);
+    /* TRIAD 標誌：三片構成的三角形＋小字 */
+    x.save(); x.fillStyle = WT; x.beginPath(); x.moveTo(32.9, 35.6); x.lineTo(34.5, 38.4); x.lineTo(31.3, 38.4); x.closePath(); x.fill();
+    x.strokeStyle = PANEL; x.lineWidth = 0.28; x.beginPath(); x.moveTo(32.9, 37.3); x.lineTo(32.1, 38.4); x.moveTo(32.9, 37.3); x.lineTo(33.9, 37.3); x.moveTo(32.9, 37.3); x.lineTo(32.4, 36.5); x.stroke(); x.restore();
+    txtFit(x, 'TRIAD', 32.9, 40.6, 0.85, 4.4, {font:FONT.hel, weight:700, color:WT});
+    logo(x, 437.5, 13.6, 30.0, 4.5);
+    drawModelName(x, 'SC16-I', 437.55, 23.55, 2.5, 11.5, WT);
+    iconLink(x, 427.7, 38.8, 3.8, WT); iconM(x, 437.6, 38.8, 2.9, WT); iconPwr(x, 447.3, 38.8, 3.4, WT);
+  };
+  const rear = (x) => {
+    x.fillStyle = '#2c2d2f'; x.fillRect(0, 0, BW, BH); grain(x, BW, BH, 0.45, 42);
+    const t = (s, u, v, cap, o) => T(x, s, u, v, cap, o);
+    const tag = (s, u, v, w) => { rrect(x, u, v, w, 2.5, 0.6, '#e6e7e8'); txt(x, s, u, v + 0.05, 1.75 / 0.72, {font:FONT.din, weight:700, color:'#2c2d2f'}); };
+    x.strokeStyle = 'rgba(230,231,232,.85)'; x.lineWidth = 0.35;
+    for (const u of [88.8, 181.8, 254.8]){ x.beginPath(); x.moveTo(u, 5.6); x.lineTo(u, 41.1); x.stroke(); }
+    /* 兩端是側板折邊的長槽（背面照 x 215～232②） */
+    x.fillStyle = '#0b0b0c'; for (const u of [1.6, BW - 1.6]){ x.fillRect(u - 0.45, 4.6, 0.9, 34.7); x.fillRect(u - (u < 9 ? 0.45 : 0.9), 4.6, 1.35, 0.6); x.fillRect(u - (u < 9 ? 0.45 : 0.9), 38.7, 1.35, 0.6); }
+    iconDCpol(x, 33.3, 36.5, 4.6, WT); t('12V IN ⎓ 2.5A', 33.3, 40.3, 1.9);
+    rrect(x, 75.6, 28.8, 4.6, 2.0, 1.0, null, WT, 0.35);
+    /* Ultranet：UN 圖示＋標題、遠端供電開關 ON／OFF，L 形線連到 OUT 1 */
+    x.save(); x.strokeStyle = WT; x.lineWidth = 0.5; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(125.3, 5.2); x.lineTo(125.3, 7.0); x.quadraticCurveTo(125.3, 8.1, 126.4, 8.1); x.quadraticCurveTo(127.5, 8.1, 127.5, 7.0); x.lineTo(127.5, 5.2);
+    x.moveTo(128.4, 8.1); x.lineTo(128.4, 5.0); x.lineTo(130.2, 8.1); x.lineTo(130.2, 4.6); x.stroke();
+    x.beginPath(); x.moveTo(129.6, 5.2); x.lineTo(130.2, 4.4); x.lineTo(130.8, 5.2); x.stroke();
+    x.lineWidth = 0.3; x.beginPath(); x.moveTo(105.5, 36.0); x.lineTo(105.5, 39.4); x.quadraticCurveTo(105.5, 40.4, 106.5, 40.4); x.lineTo(131.6, 40.4); x.stroke(); x.restore();
+    t('ULTRANET', 140.0, 6.4, 2.0); t('ON', 96.7, 30.4, 1.8); t('OFF', 115.4, 30.4, 1.8);
+    t('STAGECONNECT', 135.6, 18.5, 1.8); t('ANALOG  16 IN', 161.6, 18.5, 1.8);
+    tag('1', 135.6, 40.6, 4.6); tag('OUT', 148.6, 40.6, 7.4); tag('2', 161.6, 40.6, 4.6);
+    /* StageCONNECT：CLIENT 母座、HOST 公座（藍色外殼），HOST 下標 12V ⎓ 18W */
+    iconLink(x, 206.2, 6.0, 3.6, WT); t('STAGECONNECT', 220.3, 6.4, 2.0);
+    t('CLIENT', 200.6, 40.4, 1.9); t('12V ⎓ 18W', 236.1, 36.8, 1.8); t('HOST', 236.1, 40.4, 1.9);
+    iconM(x, 280.9, 6.4, 2.5, WT); t('MIDI', 287.0, 6.4, 2.0);
+    t('IN', 271.3, 40.4, 1.9); tag('OUT', 297.4, 40.6, 7.4);
+    logo(x, 369.2, 21.6, 50.0, 7.4);
+  };
+  /* 側板：後段一片長方形散熱孔陣列（原廠斜視照①，粗量） */
+  const side = (x, right) => {
+    x.fillStyle = '#26272a'; x.fillRect(0, 0, D, BH); grain(x, D, BH, 0.4, right ? 43 : 44);
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++){
+      const fromBack = 10 + c * 5.4; rrect(x, right ? D - fromBack : fromBack, 12 + r * 4.8, 3.6, 2.2, 0.5, '#060607');
+    }
+  };
+  const top = (x) => { x.fillStyle = '#26272a'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 45);
+    /* 頂蓋：前緣中央與後緣各一顆黑色沉頭螺絲（斜視照①），後兩角④ */
+    for (const [u, v] of [[BW/2, 5], [BW/2, D - 5], [7, D - 5], [BW - 7, D - 5]]){ circ(x, u, v, 2.0, '#101112'); circ(x, u, v, 2.0, null, '#3a3c3f', 0.35); circ(x, u, v, 0.7, '#050505'); } };
+  const bottom = (x) => { x.fillStyle = '#232426'; x.fillRect(0, 0, BW, D); grain(x, BW, D, 0.3, 46);
+    rrect(x, BW/2, D*0.5, 90, 50, 2, '#2c2e30', '#3e4043', 0.4); };
+  const Dv = chassis({w:W, h:H1, t:2.0, bw:BW, bh:BH, d:D, front, rear, side, top, bottom, ppm:16, rearPpm:18, panelMetal:0.25, panelRough:0.62,
+    bodyMat:mat('sc16Body', '#26272a', 0.6, 0.3)});
+  const f = Dv.front, r = Dv.rear;
+  for (const u of EU) for (const v of EV) rackScrew(f, u, v, 0);
+  for (let i = 0; i < 16; i++) combo(f, cu(i), CV, {series:'A', screwKind:'torxBlack', screwR:2.55, brand:'ZWEE', tabDy:15.2, tabW:10.5, tabH:6.0});
+  /* 燈：StageCONNECT 綠、MIDI 綠、電源黃（原廠照為點亮狀態①） */
+  for (const [u, col] of [[427.7, '#39e25a'], [437.6, '#39e25a'], [447.3, '#ffe032']]) led(f, u, 33.5, col, true, 1.6);
+  /* 背板零件 */
+  dcJack(r, 33.3, 27.4, {locking:true});
+  rbox(r.g, r.X(75.6), r.Y(34.5), -0.1, 8.8, 3.0, 0.9, 1.5, 0.2, M.nickel());            // USB-C 母座
+  rbox(r.g, r.X(75.6), r.Y(34.5), 0.15, 7.9, 2.2, 0.7, 1.1, 0.1, M.hole());
+  box(r.g, r.X(75.6) - 2.7, r.Y(34.5) - 0.35, 0.2, 5.4, 0.7, 0.5, mat('usbcTongue', '#1c1d1f', 0.5, 0.1));
+  slideSw(r, 105.6, 30.6, -1);
+  rj45(r, 135.6, 29.3, {dark:true}); rj45(r, 161.6, 29.3, {dark:true});
+  const blue = mat('scBlue', '#2b4fb3', 0.42, 0.15);
+  xlrF(r, 200.6, 23.1, {series:'A', metalTab:true, screwKind:'torxBlack', housing:blue, faceFill:'#3253b6', ringR:11.3});
+  xlrM(r, 236.1, 24.3, {series:'A', screwKind:'torxBlack', housing:blue});
+  for (const u of [271.3, 297.4]) din5(r, u, 24.8, {noScrew:true});
+  /* 走線用：StageCONNECT 進出與 DC 座的背板座標 */
+  Dv.g.userData.ports = {slave:[200.6, 23.1], master:[236.1, 24.3], dc:[33.3, 27.4]};
+  Dv.g.userData.depth = D;
+  /* 原廠照機底有兩條腳墊（高約 5 mm），上架會撞到下面那台，模型照上架狀態不畫 */
   return Dv.g;
 }
 

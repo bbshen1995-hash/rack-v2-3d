@@ -186,12 +186,12 @@ function screwTex(kind){
   if (screwTexCache[kind]) return screwTexCache[kind];
   return (screwTexCache[kind] = canvasTex(10, 10, 24, x => {
     const g = x.createRadialGradient(4, 4, 0.5, 5, 5, 5.2);
-    if (kind === 'black'){ g.addColorStop(0, '#5a5d60'); g.addColorStop(1, '#141516'); }
+    if (kind === 'black' || kind === 'torxBlack'){ g.addColorStop(0, '#5a5d60'); g.addColorStop(1, '#141516'); }
     else { g.addColorStop(0, '#f2f3f4'); g.addColorStop(1, '#8d9296'); }
     x.fillStyle = g; x.fillRect(0, 0, 10, 10);
     x.strokeStyle = kind === 'black' ? '#050505' : '#3c4044'; x.lineWidth = 1.1; x.lineCap = 'round';
-    if (kind === 'torx'){   // 六角星槽（DN4816 面板螺絲②）
-      x.fillStyle = '#2f3336'; x.beginPath();
+    if (kind === 'torx' || kind === 'torxBlack'){   // 六角星槽（DN4816 面板螺絲②；SC16-I 是黑色款①）
+      x.fillStyle = kind === 'torxBlack' ? '#060607' : '#2f3336'; x.beginPath();
       for (let k = 0; k < 12; k++){ const a = k * Math.PI / 6 - Math.PI / 2, rr = k % 2 ? 1.45 : 2.55; x.lineTo(5 + Math.cos(a) * rr, 5 + Math.sin(a) * rr); }
       x.closePath(); x.fill();
     } else { x.beginPath(); x.moveTo(2.6, 5); x.lineTo(7.4, 5); x.moveTo(5, 2.6); x.lineTo(5, 7.4); x.stroke(); }
@@ -209,7 +209,7 @@ function screw(parent, cx, cy, z0, r, kind){
     return g;
   });
   const mk = 'screwM' + (kind || 'silver');
-  const m = MATS[mk] || (MATS[mk] = texMat(screwTex(kind || 'silver'), 0.35, kind === 'black' ? 0.4 : 0.9));
+  const m = MATS[mk] || (MATS[mk] = texMat(screwTex(kind || 'silver'), 0.35, kind === 'black' || kind === 'torxBlack' ? 0.4 : 0.9));
   const me = mesh(g, m, false);
   me.position.set(cx, cy, z0 - r*0.55*Math.cos(Math.PI*0.42)); parent.add(me); return me;
 }

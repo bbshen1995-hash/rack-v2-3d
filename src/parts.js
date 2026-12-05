@@ -81,8 +81,8 @@ function drawMidas(x, x0, y0, w, h, col){
   x.restore();
 }
 /* XLR 母座絕緣座（半徑 r ≈ 7.9） */
-function drawXlrF(x, r){
-  circ(x, 0, 0, r, '#141516');
+function drawXlrF(x, r, fill){
+  circ(x, 0, 0, r, fill || '#141516');
   const g = x.createRadialGradient(0, -r*0.35, 0.5, 0, 0, r); g.addColorStop(0, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(0,0,0,.35)');
   circ(x, 0, 0, r, g);
   const P = NX.pin;
@@ -93,7 +93,7 @@ function drawXlrF(x, r){
   x.fillStyle = '#030303'; x.fillRect(-1.2, -r, 2.4, 1.9);    // 頂端鎖槽
 }
 /* combo 絕緣座（半徑 r ≈ 8.1）：十字開口＝6.35 導孔居中，XLR 1／2 在左右 ±4.35、3 在下 4.0（DN4816-I 實機②） */
-function drawCombo(x, r){
+function drawCombo(x, r, brand){
   circ(x, 0, 0, r, '#121314');
   const g = x.createRadialGradient(0, -r*0.4, 0.5, 0, 0, r); g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
   circ(x, 0, 0, r, g);
@@ -101,7 +101,11 @@ function drawCombo(x, r){
   x.fillStyle = k; x.fillRect(-4.35, -0.75, 8.7, 1.5); x.fillRect(-0.85, 0, 1.7, 4.0);
   rrect(x, -4.35, 0, 2.3, 2.8, 0.5, k); rrect(x, 4.35, 0, 2.3, 2.8, 0.5, k); rrect(x, 0, 4.0, 2.6, 2.3, 0.5, k);
   circ(x, 0, 0, 3.25, k); circ(x, 0, 0, 3.25, null, '#3c3e41', 0.25);
-  txtFit(x, 'NEUTRIK', 0, -4.9, 1.15, 10.4, {font:FONT.hel, weight:800, color:'#2f3134'});
+  if (brand === 'ZWEE'){   // SC16-I：絕緣座 ⌀13.1、外圍一圈深色唇到 ⌀19.6，上方印 ZWEE（原廠照①）
+    circ(x, 0, 0, r, null, '#050506', 3.1);
+    txtFit(x, 'ZWEE', 0, -4.6, 1.2, 6.2, {font:FONT.hel, weight:800, color:'#34363a'});
+    for (const [n, px, py] of [['2', -4.6, 2.6], ['1', 4.6, 2.6], ['3', 0, 5.6]]) txt(x, n, px, py, 1.6, {font:FONT.hel, color:'#3a3c40', weight:600});
+  } else txtFit(x, 'NEUTRIK', 0, -4.9, 1.15, 10.4, {font:FONT.hel, weight:800, color:'#2f3134'});
   x.fillStyle = '#030303'; x.fillRect(-1.2, -r, 2.4, 1.6);
 }
 /* etherCON 正面：方形 RJ45 開口 */
@@ -160,9 +164,9 @@ function pushTab(f, u, v, metal, w, h, arch){
 /* Neutrik XLR 母座：series 'A' 黑色圓框（⌀22.1）；預設 D 系列鎳殼（背裝，外框在面板後看不到） */
 function xlrF(f, u, v, o){
   const opt = o || {}, A = opt.series === 'A';
-  if (A) ring(f, u, v, 7.9, 11.05, 1.3, M.plastic());
+  if (A) ring(f, u, v, 7.9, opt.ringR || 11.05, 1.3, opt.housing || M.plastic());
   else ring(f, u, v, 7.9, 10.8, 1.2, opt.metal ? M.nickel() : M.plastic());
-  disc(f, u, v, 7.9, faceMat('xlrF', 7.9, x => drawXlrF(x, 7.9)), 0.06);   // 面板是實心盒，絕緣面放在表面、外圈之內
+  disc(f, u, v, 7.9, opt.faceFill ? faceMat('xlrF' + opt.faceFill, 7.9, x => drawXlrF(x, 7.9, opt.faceFill)) : faceMat('xlrF', 7.9, x => drawXlrF(x, 7.9)), 0.06);   // 面板是實心盒，絕緣面放在表面、外圈之內
   if (A && opt.metalTab){
     /* r06②：片寬 8.6、高 5.4、中心在座上方 14.4；片下一條銀色彈片貼著外圈頂部（約 ±32°） */
     pushTab(f, u, v - 14.4, true, 8.6, 5.4, true);
@@ -180,7 +184,7 @@ function xlrF(f, u, v, o){
 /* Neutrik XLR 公座：殼內徑 ⌀14①；絕緣座退縮 4.2，三根 ⌀1.6 針（針徑④） */
 function xlrM(f, u, v, o){
   const opt = o || {}, A = opt.series === 'A', blk = A || opt.shell === 'black';
-  if (blk){ ring(f, u, v, 8.4, 11.05, 1.3, M.plastic()); ring(f, u, v, 7.0, 8.4, 0.3, mat('xlrMlip', '#101112', 0.6, 0.1)); }
+  if (blk){ ring(f, u, v, 8.4, opt.ringR || 11.05, 1.3, opt.housing || M.plastic()); ring(f, u, v, 7.0, 8.4, 0.3, mat('xlrMlip', '#101112', 0.6, 0.1)); }
   if (A) rbox(f.g, f.X(u), f.Y(v - 7.7), 0.2, 4.6, 1.0, 1.1, 0.4, 0.15, M.nickel());   // 12 點鐘的亮銀鎖扣彈片（DN4816 前後板實機 r05、r06②）
   else ring(f, u, v, 7.0, 10.4, 1.2, M.nickel());
 
@@ -193,8 +197,8 @@ function xlrM(f, u, v, o){
 function combo(f, u, v, o){
   const opt = o || {}, A = opt.series === 'A';
   ring(f, u, v, 8.1, A ? 11.15 : 11.9, 1.4, M.plastic());
-  disc(f, u, v, 8.1, faceMat('combo', 8.1, x => drawCombo(x, 8.1), 0.45), 0.06);
-  pushTab(f, u, v - (A ? 14.5 : 14.1), opt.metalTab !== false, 9.8, A ? 5.4 : 6.0);
+  disc(f, u, v, 8.1, opt.brand ? faceMat('combo' + opt.brand, 8.1, x => drawCombo(x, 8.1, opt.brand), 0.45) : faceMat('combo', 8.1, x => drawCombo(x, 8.1), 0.45), 0.06);
+  pushTab(f, u, v - (opt.tabDy || (A ? 14.5 : 14.1)), opt.metalTab !== false, opt.tabW || 9.8, opt.tabH || (A ? 5.4 : 6.0));
   if (A) rbox(f.g, f.X(u), f.Y(v - 10.7), 0.6, 9.4, 1.2, 1.0, 0.5, 0.2, M.nickel());   // 片下彈片橫跨外圈頂
   nxScrews(f, u, v, A ? 'CA' : 'I', opt);
 }
@@ -269,14 +273,14 @@ function usbA(f, u, v){
   decal(f, u, v, 14.6, 6.6, FACE.usbA, 0.75);
 }
 /* 5-pin DIN */
-function din5(f, u, v){
+function din5(f, u, v, o){
   ring(f, u, v, 7.4, 9.8, 1.4, M.nickel());
   disc(f, u, v, 7.5, faceMat('din', 7.5, x => {
     circ(x, 0, 0, 7.5, '#0d0e0f');
     for (let i = 0; i < 5; i++){ const a = Math.PI + i * Math.PI / 4; circ(x, Math.cos(a)*4.6, -Math.sin(a)*4.6 + 0.6, 0.75, '#000'); circ(x, Math.cos(a)*4.6, -Math.sin(a)*4.6 + 0.6, 0.4, '#b39550'); }
     x.fillStyle = '#000'; x.fillRect(-0.9, 5.4, 1.8, 1.8);
   }), -1.2);
-  screw(f.g, f.X(u + 9.6), f.Y(v + 10.4), 0, 1.6);
+  if (!(o && o.noScrew)) screw(f.g, f.X(u + 9.6), f.Y(v + 10.4), 0, 1.6);
 }
 /* IEC C14 電源座＋翹板開關（WING 背板的一體式模組） */
 function iecSwitch(f, u, v){
@@ -526,6 +530,8 @@ function drawModelName(x, str, cx, cy, h, wTot, col){
     '-':[.75, [['M',0,.52],['L',.75,.52]]],
     O:[1, [['M',.35,0],['L',.65,0],['Q',1,0,1,.35],['L',1,.65],['Q',1,1,.65,1],['L',.35,1],['Q',0,1,0,.65],['L',0,.35],['Q',0,0,.35,0],['Z']]],
     I:[.12, [['M',.06,0],['L',.06,1]]],
+    S:[1, [['M',1,0],['L',.3,0],['Q',0,0,0,.24],['Q',0,.48,.3,.48],['L',.7,.48],['Q',1,.48,1,.74],['Q',1,1,.7,1],['L',0,1]]],
+    C:[1, [['M',1,0],['L',.32,0],['Q',0,0,0,.32],['L',0,.68],['Q',0,1,.32,1],['L',1,1]]],
   };
   const gap = .42, chars = [...str];
   let tot = 0; chars.forEach((c, i) => { tot += (G[c] ? G[c][0] : .8) + (i < chars.length - 1 ? gap : 0); });
