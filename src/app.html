@@ -50,20 +50,11 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 
 /* ---------- center ---------- */
 #center{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
-@media (max-width:1180px){
-  #app{flex-direction:column;height:auto;min-height:100vh;overflow:auto}
-  body{overflow:auto}
-  .side,.side.right{width:auto;flex:0 0 auto;border:none;border-top:1px solid var(--line)}
-  .side .scroll{max-height:340px}
-  #center{flex:0 0 auto}
-  #viewwrap{flex:0 0 auto;height:56vh;min-height:360px}
-  #elev{max-width:680px}
-}
 #head{padding:9px 14px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;align-items:center;gap:14px;flex:0 0 auto}
 #head h1{font-size:14px;margin:0;font-weight:600}
 #head .sub{color:var(--tx2);font-size:11.5px}
 #viewwrap{position:relative;flex:1;min-height:0}
-canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 canvas.drag{cursor:grabbing}
 #ctrls{position:absolute;left:12px;top:12px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 24px)}
 #ctrls button{background:rgba(250,248,245,.94);border:1px solid var(--line);border-radius:5px;padding:4px 9px;font-size:11.5px;color:var(--tx2)}
@@ -83,7 +74,7 @@ canvas.drag{cursor:grabbing}
 .slot{position:relative;border-radius:2px;margin-bottom:1px;background:#eef0f2;display:flex;align-items:center;justify-content:flex-end;padding-right:5px;color:rgba(47,62,74,.45);font-size:9px;cursor:pointer}
 .slot:hover{background:#e2e6ea}
 .slot.tgt{background:#c3cdd5;outline:1px solid var(--ac)}
-.unit{position:absolute;left:3px;right:3px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;cursor:grab;overflow:hidden;text-align:center;line-height:1.15;padding:0 4px;border:1px solid rgba(42,38,34,.25)}
+.unit{position:absolute;left:3px;right:3px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;cursor:pointer;overflow:hidden;text-align:center;line-height:1.15;padding:0 4px;border:1px solid rgba(42,38,34,.25)}
 .unit.half{right:50.5%;font-size:9px;letter-spacing:-.02em}
 .unit.half.rt{left:50.5%;right:3px}
 .unit.f{background:#5d6b76;color:#f4f6f7}
@@ -170,6 +161,37 @@ kbd{border:1px solid rgba(42,38,34,.18)}
 .card .note{margin-top:5px}
 .card .src{color:var(--tx3);font-size:10.5px;line-height:1.5;margin-top:4px;border-top:1px dashed rgba(42,38,34,.15);padding-top:4px}
 #hint{position:absolute;right:12px;top:12px;background:rgba(250,248,245,.94);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:11px;color:var(--tx2);line-height:1.7;box-shadow:var(--shadow-soft)}
+
+/* ---------- 窄螢幕（12-05 修：這段原本寫在 #viewwrap 基本規則之前，被後面同選擇器蓋掉，手機 3D 視窗只剩 188 px） ---------- */
+@media (max-width:1180px){
+  #app{flex-direction:column;height:auto;min-height:100vh;overflow:auto}
+  body{overflow:auto}
+  .side,.side.right{width:auto;flex:0 0 auto;border:none;border-top:1px solid var(--line)}
+  .side .scroll{max-height:340px}
+  #center{flex:0 0 auto}
+  #viewwrap{flex:0 0 auto;height:56vh;min-height:360px}
+  #elev{max-width:680px}
+}
+/* ---------- 手機（700 px 以下）：浮層全部移到畫布下方，3D 畫面上不蓋面板 ---------- */
+@media (max-width:700px){
+  #head{flex-wrap:wrap;gap:2px 10px;padding:8px 12px}
+  #head h1{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.04em}
+  #head .sub{order:3;flex:1 1 100%;font-size:11px;line-height:1.45}
+  #tools button{padding:3px 9px;font-size:11px}
+  #viewwrap{height:auto;min-height:0;display:flex;flex-direction:column}
+  #cv{flex:0 0 auto;height:60vh;min-height:360px}
+  #labels{inset:auto;left:0;right:0;top:0;height:max(60vh,360px)}
+  #scale{bottom:auto;top:calc(max(60vh,360px) - 42px)}
+  #ctrls{position:static;order:1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:none;margin:10px 12px 0}
+  #ctrls button{min-height:40px;padding:6px 4px;font-size:12.5px}
+  #hint{position:static;order:2;margin:10px 12px 0;box-shadow:none;font-size:11.5px}
+  #opts{position:static;order:3;margin:10px 12px 14px;box-shadow:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px}
+  #opts .og{grid-column:1/-1;justify-content:space-between}
+  #opts .seg button{padding:7px 12px;font-size:12.5px}
+  #opts label{min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#fff}
+  #opts label:last-child{grid-column:1/-1;border:none;background:none;padding:0 2px}
+  #opts input[type=range]{flex:1;width:auto}
+}
 </style>
 </head>
 <body>
@@ -180,7 +202,7 @@ kbd{border:1px solid rgba(42,38,34,.18)}
     <div id="viewwrap">
       <canvas id="cv"></canvas>
       <div id="ctrls"></div>
-      <div id="hint">拖曳旋轉・滾輪縮放・右鍵或 Shift 拖曳平移<br><span class="sw" style="background:#5d6b76"></span>前裝 <span class="sw" style="background:#8c847a;margin-left:8px"></span>後裝<br><span class="sw" style="background:#34506b"></span>StageCONNECT <span class="sw" style="background:#141516;margin-left:8px"></span>電源／DC</div>
+      <div id="hint"><span id="hintOps">拖曳旋轉・滾輪縮放・右鍵或 Shift 拖曳平移</span><br><span class="sw" style="background:#5d6b76"></span>前裝 <span class="sw" style="background:#8c847a;margin-left:8px"></span>後裝<br><span class="sw" style="background:#34506b"></span>StageCONNECT <span class="sw" style="background:#141516;margin-left:8px"></span>電源／DC</div>
       <div id="opts"></div>
     </div>
   </div>

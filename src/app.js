@@ -33,6 +33,9 @@ const S = {
   shell:true, cageTop:true, wiring:true, shellOpacity:1, lid:'open', cage:'out', foam:true, gear:true, labels:true, antenna:'flat',
   view:{yaw:0.62, pitch:0.34, dist:2100, tx:0, ty:0}, tgt:new T3.Vector3(0, 420, 0)
 };
+/* 手機（700 px 以下）：名稱標籤在小畫面會互相疊住，預設關閉，要看再勾 */
+const NARROW = matchMedia('(max-width:700px)').matches;
+if (NARROW) S.labels = false;
 
 const world = new T3.Group(); scene.add(world);
 let caseG = null, cageG = null, gearG = null, wiringG = null, devices = {};
@@ -124,17 +127,22 @@ const endDrag = () => { drag = null; cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => { e.preventDefault(); S.view.dist = Math.max(160, Math.min(9000, S.view.dist * Math.exp(e.deltaY * 0.0012))); dirty = true; }, {passive:false});
-/* 雙指縮放 */
+/* 雙指：捏合縮放＋兩指一起拖曳平移（手機沒有右鍵與 Shift） */
 const touches = new Map();
 cv.addEventListener('touchstart', e => { for (const t of e.changedTouches) touches.set(t.identifier, [t.clientX, t.clientY]); }, {passive:true});
 cv.addEventListener('touchmove', e => {
   if (e.touches.length === 2){
     const [a, b] = e.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const mx = (a.clientX + b.clientX) / 2, my = (a.clientY + b.clientY) / 2;
     if (touches.d) S.view.dist = Math.max(160, Math.min(9000, S.view.dist * touches.d / d));
-    touches.d = d; drag = null; dirty = true;
+    if (touches.m){ S.view.tx += mx - touches.m[0]; S.view.ty += my - touches.m[1]; }
+    touches.d = d; touches.m = [mx, my]; drag = null; dirty = true;
   }
 }, {passive:true});
-cv.addEventListener('touchend', () => { touches.d = 0; }, {passive:true});
+const endTouch = () => { touches.d = 0; touches.m = null; };
+cv.addEventListener('touchend', endTouch, {passive:true}); cv.addEventListener('touchcancel', endTouch, {passive:true});
+/* 觸控裝置的操作說明 */
+if (matchMedia('(pointer:coarse)').matches) document.getElementById('hintOps').textContent = '單指旋轉・雙指縮放・雙指拖曳平移';
 
 /* ---------- 視角 ---------- */
 function cageCenter(){ return new T3.Vector3(0, CAGE.y + CAGE.h/2 + cageLiftTarget, 0); }
@@ -171,6 +179,7 @@ opts.innerHTML = `
   <label><input type="checkbox" data-c="wiring" checked> 內部走線（示意）</label>
   <label><input type="checkbox" data-c="labels" checked> 名稱標籤</label>
   <label>箱殼透明度 <input type="range" id="alpha" min="0.15" max="1" step="0.01" value="1"></label>`;
+opts.querySelectorAll('[data-c]').forEach(c => { c.checked = !!S[c.dataset.c]; });   // 勾選狀態以 S 為準（手機預設不勾名稱標籤）
 function syncSeg(){ opts.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('on', S[s.dataset.k] === b.dataset.v))); }
 opts.querySelectorAll('.seg').forEach(s => s.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -197,6 +206,7 @@ syncSeg();
 
 /* ---------- 名稱標籤（投影到螢幕的浮層） ---------- */
 const labelsEl = document.createElement('div'); labelsEl.id = 'labels'; document.getElementById('viewwrap').appendChild(labelsEl);
+labelsEl.style.display = S.labels ? '' : 'none';
 let labelList = [];
 function makeLabels(){
   labelsEl.innerHTML = ''; labelList = [];
