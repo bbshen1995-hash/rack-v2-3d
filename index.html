@@ -2750,8 +2750,16 @@ function applyV2State(){
   opts.querySelectorAll('[data-c]').forEach(c => { c.checked = !!S[c.dataset.c]; });
   syncSeg(); rebuild('case'); renderReport();
 }
+/* 打開的上蓋立在後緣，從後面看會整個擋住機架：進「背面」「斜後」先收起，換別的視角再放回（12-25）。使用者自己動過上蓋就不代勞 */
+let lidAuto = false;
+function lidForView(rear){
+  const to = rear && S.lid === 'open' ? 'off' : !rear && lidAuto && S.lid === 'off' ? 'open' : null;
+  if (!rear) lidAuto = false;
+  if (!to) return;
+  lidAuto = rear; S.lid = to; syncSeg(); rebuild('case'); renderReport();
+}
 const ctrls = document.getElementById('ctrls');
-VIEWS.forEach(([n, f]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { const [v, t] = f(); animateTo(v, t); }; ctrls.appendChild(b); });
+VIEWS.forEach(([n, f]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { lidForView(n === '背面' || n === '斜後'); const [v, t] = f(); animateTo(v, t); }; ctrls.appendChild(b); });
 
 /* ---------- 選項 ---------- */
 const opts = document.getElementById('opts');
@@ -2774,7 +2782,7 @@ opts.querySelectorAll('.seg').forEach(s => s.addEventListener('click', e => {
   const k = s.dataset.k; if (S[k] === b.dataset.v) return;
   S[k] = b.dataset.v; syncSeg();
   if (k === 'cage'){ cageLiftTarget = liftFor(); }
-  if (k === 'lid') rebuild('case');
+  if (k === 'lid'){ lidAuto = false; rebuild('case'); }
   if (k === 'antenna' || k === 'inbox') rebuild('gear');
   if (k === 'inbox') renderElev();   // 機架配置圖的名稱也要跟著換（12-05 他回報切換後還是 DN4816-I）
   renderReport(); dirty = true;
